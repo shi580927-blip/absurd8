@@ -819,3 +819,19 @@ h1{margin:2px 0 0;font-size:clamp(1.55rem,5vw,2.15rem);line-height:1;text-shadow
 .helper-stage-change{animation:helperStageFlash .6s ease-out}
 .delivery-helper.helper-stage-change{animation:helperStageFlash .6s ease-out}
 .mouse-decor.helper-stage-change{animation:helperStageFlash .6s ease-out}
+
+/* Short reactions are overlays, not interactive scenes. Leave the game controls usable. */
+.game .cat-thought.growing-portrait{right:auto;left:2%;top:20%;width:min(27%,272px);overflow:visible}
+.game .cat-thought.growing-portrait.show{animation:chefPortraitEntry 4s both ease-out}
+.cat-thought #catReactionPortrait{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 12px #29171276)}
+.cat-thought #catReactionPortrait[hidden],.cat-thought #catThoughtImage[hidden]{display:none}
+.game .cat-thought.growing-portrait strong{background:#2c1b19;color:#fff4d8;border:1px solid #e7b66c}
+@keyframes chefPortraitEntry{
+  0%{opacity:0;transform:scale(.45);visibility:visible}
+  13%{opacity:1;transform:scale(1.05);visibility:visible}
+  21%,87%{opacity:1;transform:scale(1);visibility:visible}
+  100%{opacity:0;transform:scale(1);visibility:hidden}
+}
+@media (prefers-reduced-motion:reduce){
+  .game .cat-thought.growing-portrait.show{animation:none;opacity:1;visibility:visible;transform:none}
+}
