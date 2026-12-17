@@ -1,6 +1,11 @@
 /* Vignettes rendered over the room using the existing chef-antics atlas. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.ChefPropScenes=api})(typeof globalThis==='undefined'?this:globalThis,function(){
   const scenes={
+    yarn:[
+      ['inspect','yarn_play',0,.57,.94],['pounce','yarn_pounce',740,.53,.94],
+      ['tangle','yarn_tangle',1300,.51,.94],['tangle-more','yarn_more_tangle',1940,.51,.94],
+      ['trapped','yarn_fully_tangled',2530,.5,.94],
+    ],
     vase:[
       ['look','vase_watch',0,.35,.92],['push','vase_push',920,.29,.92],
       ['break','vase_shards',1490,.28,.90,true],['smug','vase_smug',2470,.53,.91],
@@ -11,22 +16,26 @@
       ['leave','chair_walk',3380,.48,.92],
     ]
   };
-  const duration={vase:3650,chair:4290},reducedDuration=1000;
+  const duration={yarn:3970,vase:3650,chair:4290},reducedDuration=1000;
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   function sample(id,elapsed,reduce=false){
     const row=scenes[id];if(!row)return null;
     const time=clamp(elapsed,0,duration[id]);
-    const i=reduce?2:row.findLastIndex(frame=>frame[2]<=time);
+    const i=reduce?(id==='yarn'?row.length-1:2):row.findLastIndex(frame=>frame[2]<=time);
     const [phase,key,start,pivot,base,flip=false]=row[i];
     const end=row[i+1]?.[2]??duration[id], p=reduce?1:clamp((time-start)/(end-start),0,1);
     let dx=0,dy=0,rotation=0;
+    if(phase==='pounce'){dx=.22*p;dy=-.15*Math.sin(Math.PI*p);rotation=.08*Math.sin(Math.PI*p)}
+    if(phase==='tangle'){dx=.22*(1-p)+.025*Math.sin(p*8*Math.PI);rotation=.09*Math.sin(p*4*Math.PI)*(1-p)}
+    if(phase==='tangle-more'){dx=.018*Math.sin(p*6*Math.PI);rotation=-.07*Math.sin(p*3*Math.PI)}
+    if(phase==='trapped'){dy=-.012*Math.sin(2*Math.PI*p)}
     if(phase==='push'){dx=.045*p;rotation=.035*Math.sin(Math.PI*p)}
     if(phase==='scratch'){dx=.014*Math.sin(p*8*Math.PI);dy=-.01*Math.sin(p*8*Math.PI)**2}
     if(phase==='fluff'){dx=.018*Math.sin(p*9*Math.PI)*(1-p)}
     if(phase==='leave'){dx=.63*p*p;dy=-.025*Math.sin(p*Math.PI)}
     return {phase,key,p,pivot,base,flip,dx:reduce?0:dx,dy:reduce?0:dy,rotation:reduce?0:rotation,
-      alpha:reduce?1:phase==='leave'?1-p*p:phase==='smug'&&id==='vase'?clamp((1-p)*4,0,1):clamp(time/110,0,1),
-      burst:reduce?null:phase==='break'?{kind:'porcelain',t:p}:phase==='fluff'?{kind:'fluff',t:p}:phase==='scratch'?{kind:'scratch',t:(p*3)%1}:null};
+      alpha:reduce?1:phase==='leave'?1-p*p:(phase==='trapped'||phase==='smug'&&id==='vase')?clamp((1-p)*4,0,1):clamp(time/110,0,1),
+      burst:reduce?null:phase==='tangle'||phase==='tangle-more'?{kind:'thread',t:p,pass:phase==='tangle-more'?1:0}:phase==='break'?{kind:'porcelain',t:p}:phase==='fluff'?{kind:'fluff',t:p}:phase==='scratch'?{kind:'scratch',t:(p*3)%1}:null};
   }
   function clock(id,reduce){
     let elapsed=0,previous=null;
@@ -46,6 +55,18 @@
       const size=.07+.46*t;
       ctx.save();ctx.globalAlpha*=.52;ctx.strokeStyle='#d7f0ff';ctx.lineWidth=.016;
       ctx.beginPath();ctx.ellipse(0,-.045,size,size*.24,0,Math.PI,0);ctx.stroke();ctx.restore();
+    }
+    if(kind==='thread'){
+      ctx.globalAlpha=Math.sin(Math.PI*t)*.95;
+      ctx.lineCap='round';
+      const side=burst.pass?-1:1;
+      for(let i=0;i<2;i++){
+        const yy=-.11-i*.09;
+        ctx.beginPath();ctx.moveTo(side*(-.29-.14*t),yy+.045);
+        ctx.bezierCurveTo(side*(-.2-.15*t),yy-.15-t*.04,side*(.08+t*.16),yy+.14,side*(.14+t*.2),yy-.075);
+        ctx.strokeStyle=i?'#ffd3e8':'#e26f9d';ctx.lineWidth=i?.012:.018;ctx.stroke();
+      }
+      ctx.restore();return;
     }
     const count=scratching?3:porcelain?11:8;
     for(let i=0;i<count;i++){

@@ -901,8 +901,9 @@ const chefAntics={
     thought:['Я её отпустил. Так и было задумано.','I let it go. That was the plan.'],reaction:'innocent'
   },
   yarn:{
-    enabled:false,minLevel:5,frames:[['yarn_play',500,'toy-yarn'],['yarn_pounce',450],['yarn_tangle',500],['yarn_more_tangle',550],['yarn_fully_tangled',1100]],
+    enabled:true,minLevel:5,type:'prop-scene',duration:window.ChefPropScenes?.duration.yarn||3970,
     phrase:['Я всё контролирую.','I have everything under control.'],
+    closing:['Это не клубок. Это новый костюм.','This is not yarn. It is a new outfit.'],
     thought:['Контроль выглядит примерно так.','Apparently this is what control looks like.'],reaction:'why'
   },
   vase:{
@@ -1106,10 +1107,11 @@ function playChefPropScene(id){
     canvas.dataset.propPhase=shot.phase;
     if(phase!==shot.phase){
       phase=shot.phase;
+      if(!reduced&&id==='yarn'&&phase==='pounce')playSound('toy-yarn',.60);
       if(!reduced&&phase==='break')playSound('error',.34);
       if(!reduced&&phase==='scratch')playSound('toy-yarn',.38);
     }
-    const scale=Math.min(w*.49/481,h*.77/480,Math.max(h*.58,cat.height*.94)/480);
+    const scale=id==='yarn'?Math.min(w*.55/355,h*.77/480,Math.max(h*.65,cat.height*1.04)/480):Math.min(w*.49/481,h*.77/480,Math.max(h*.58,cat.height*.94)/480);
     const dw=frame.w*scale, dh=frame.h*scale,unit=480*scale;
     const x=Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left));
     const floor=Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
