@@ -903,7 +903,7 @@ const chefAntics={
   yarn:{
     enabled:true,minLevel:5,type:'prop-scene',duration:window.ChefPropScenes?.duration.yarn||3970,
     phrase:['Я всё контролирую.','I have everything under control.'],
-    closing:['Это не клубок. Это новый костюм.','This is not yarn. It is a new outfit.'],
+    closing:['Играл. Проиграл.','I played. I lost.'],
     thought:['Контроль выглядит примерно так.','Apparently this is what control looks like.'],reaction:'why'
   },
   vase:{
