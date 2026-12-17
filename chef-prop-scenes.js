@@ -1,0 +1,71 @@
+/* Vignettes rendered over the room using the existing chef-antics atlas. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.ChefPropScenes=api})(typeof globalThis==='undefined'?this:globalThis,function(){
+  const scenes={
+    vase:[
+      ['look','vase_watch',0,.35,.92],['push','vase_push',920,.29,.92],
+      ['break','vase_shards',1490,.28,.90,true],['smug','vase_smug',2470,.53,.91],
+    ],
+    chair:[
+      ['scratch','chair_scratch',0,.49,.93],['fluff','chair_chaos',1050,.53,.91],
+      ['groom','chair_lick',1870,.42,.90],['smug','chair_smug',2680,.52,.91],
+      ['leave','chair_walk',3380,.48,.92],
+    ]
+  };
+  const duration={vase:3650,chair:4290},reducedDuration=1000;
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  function sample(id,elapsed,reduce=false){
+    const row=scenes[id];if(!row)return null;
+    const time=clamp(elapsed,0,duration[id]);
+    const i=reduce?2:row.findLastIndex(frame=>frame[2]<=time);
+    const [phase,key,start,pivot,base,flip=false]=row[i];
+    const end=row[i+1]?.[2]??duration[id], p=reduce?1:clamp((time-start)/(end-start),0,1);
+    let dx=0,dy=0,rotation=0;
+    if(phase==='push'){dx=.045*p;rotation=.035*Math.sin(Math.PI*p)}
+    if(phase==='scratch'){dx=.014*Math.sin(p*8*Math.PI);dy=-.01*Math.sin(p*8*Math.PI)**2}
+    if(phase==='fluff'){dx=.018*Math.sin(p*9*Math.PI)*(1-p)}
+    if(phase==='leave'){dx=.63*p*p;dy=-.025*Math.sin(p*Math.PI)}
+    return {phase,key,p,pivot,base,flip,dx:reduce?0:dx,dy:reduce?0:dy,rotation:reduce?0:rotation,
+      alpha:reduce?1:phase==='leave'?1-p*p:phase==='smug'&&id==='vase'?clamp((1-p)*4,0,1):clamp(time/110,0,1),
+      burst:reduce?null:phase==='break'?{kind:'porcelain',t:p}:phase==='fluff'?{kind:'fluff',t:p}:phase==='scratch'?{kind:'scratch',t:(p*3)%1}:null};
+  }
+  function clock(id,reduce){
+    let elapsed=0,previous=null;
+    const limit=reduce?reducedDuration:duration[id];
+    return(now,paused)=>{
+      if(paused){previous=null;return {elapsed,done:false}}
+      if(previous!==null)elapsed=Math.min(limit,elapsed+clamp(now-previous,0,90));
+      previous=now;
+      return {elapsed,done:elapsed>=limit};
+    };
+  }
+  function effects(ctx,burst,x,floor,unit){
+    if(!burst||burst.t>.995)return;
+    const {kind,t}=burst, porcelain=kind==='porcelain', scratching=kind==='scratch';
+    ctx.save();ctx.translate(x,floor);ctx.scale(unit,unit);ctx.globalAlpha=(1-t)*.94;
+    if(porcelain&&t<.65){
+      const size=.07+.46*t;
+      ctx.save();ctx.globalAlpha*=.52;ctx.strokeStyle='#d7f0ff';ctx.lineWidth=.016;
+      ctx.beginPath();ctx.ellipse(0,-.045,size,size*.24,0,Math.PI,0);ctx.stroke();ctx.restore();
+    }
+    const count=scratching?3:porcelain?11:8;
+    for(let i=0;i<count;i++){
+      const d=(i/(count-1)-.5)*2;
+      ctx.save();
+      const xx=scratching?(i-1)*.057:(.05+t*(.4+(i%3)*.10))*d;
+      const flight=t*(1-t)*4;
+      const yy=scratching?-.46-t*.12:-(.22+.1*(i%4))*flight-(porcelain?.11:.43)+.028*(i%3);
+      ctx.translate(xx,yy);ctx.rotate(porcelain?d+t*5*(i%2?1:-1):d*.4);
+      ctx.fillStyle=porcelain?(i%3?'#d9eeff':'#4a8cc7'):scratching?'#ffd298':'#ffedcd';
+      ctx.beginPath();
+      if(porcelain){
+        const k=.55+(i%4)*.19;ctx.scale(k,k);
+        ctx.moveTo(-.036,-.018);ctx.lineTo(.018,-.024);ctx.lineTo(.04,.023);ctx.closePath();
+      }else if(scratching){
+        ctx.moveTo(-.009,-.092);ctx.quadraticCurveTo(.027,-.012,-.009,.069);ctx.lineTo(.005,.08);ctx.quadraticCurveTo(.048,-.017,.006,-.104);ctx.closePath();
+      }else ctx.ellipse(0,0,.026+.007*(i%3),.013+.004*(i%2),d,0,Math.PI*2);
+      ctx.fill();ctx.restore();
+    }
+    ctx.restore();
+  }
+  return {scenes,duration,sample,clock,effects};
+});

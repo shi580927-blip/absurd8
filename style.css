@@ -839,3 +839,5 @@ h1{margin:2px 0 0;font-size:clamp(1.55rem,5vw,2.15rem);line-height:1;text-shadow
 /* The room and bowl stay in place; only Chef is replaced for the chase. */
 .game.chef-antic-sequence.chef-butterfly .bowl{opacity:1}
 .game.chef-butterfly .chef-antic-canvas{z-index:6;filter:none}
+
+.game.chef-prop-scene .chef-antic-canvas{z-index:6;filter:drop-shadow(0 5px 4px #210c034c)}
