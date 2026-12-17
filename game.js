@@ -913,8 +913,9 @@ const chefAntics={
     thought:['Свидетелей нет. Значит, ваза сама.','No witnesses. Therefore, the vase did it itself.'],reaction:'innocent'
   },
   tail:{
-    enabled:false,minLevel:7,frames:[['tail_try',400],['tail_try_more',400],['tail_almost',450],['tail_catch',550],['tail_lick_tip',1050,'cat-soft']],
-    phrase:['Поймал. Наконец-то.','Caught it. Finally.'],
+    enabled:true,minLevel:7,type:'prop-scene',duration:window.ChefPropScenes?.duration.tail||4000,
+    phrase:['Шеф заметил хвост.','Chef has spotted a tail.'],
+    closing:['Поймал. Наконец-то.','Caught it. Finally.'],
     thought:['Операция длилась дольше, чем планировалось.','The operation took longer than planned.'],reaction:'stunned'
   },
   sing:{
@@ -1107,11 +1108,12 @@ function playChefPropScene(id){
     canvas.dataset.propPhase=shot.phase;
     if(phase!==shot.phase){
       phase=shot.phase;
+      if(!reduced&&phase==='catch-tail')playSound('cat-soft',.52);
       if(!reduced&&id==='yarn'&&phase==='pounce')playSound('toy-yarn',.60);
       if(!reduced&&phase==='break')playSound('error',.34);
       if(!reduced&&phase==='scratch')playSound('toy-yarn',.38);
     }
-    const scale=id==='yarn'?Math.min(w*.55/355,h*.77/480,Math.max(h*.65,cat.height*1.04)/480):Math.min(w*.49/481,h*.77/480,Math.max(h*.58,cat.height*.94)/480);
+    const scale=id==='tail'?Math.min(w*.64/310,h*.96/480,Math.max(h*.85,cat.height*1.23)/480):id==='yarn'?Math.min(w*.55/355,h*.77/480,Math.max(h*.65,cat.height*1.04)/480):Math.min(w*.49/481,h*.77/480,Math.max(h*.58,cat.height*.94)/480);
     const dw=frame.w*scale, dh=frame.h*scale,unit=480*scale;
     const x=Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left));
     const floor=Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));

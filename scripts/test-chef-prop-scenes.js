@@ -5,7 +5,7 @@ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const game=read('game.js'),html=read('scene.html');
 assert(html.indexOf('chef-prop-scenes.js')>0&&html.indexOf('chef-prop-scenes.js')< html.indexOf('src="game.js'));
 for(const [id,expected,minLevel] of [
- ['yarn',['inspect','pounce','tangle','tangle-more','trapped'],5],['vase',['look','push','break','smug'],6],['chair',['scratch','fluff','groom','smug','leave'],9]
+ ['yarn',['inspect','pounce','tangle','tangle-more','trapped'],5],['tail',['notice-tail','spin-tail','reach-tail','catch-tail','lick-tail'],7],['vase',['look','push','break','smug'],6],['chair',['scratch','fluff','groom','smug','leave'],9]
 ]){
  assert.match(game,new RegExp(id+':{[\\s\\n]+enabled:true,minLevel:'+minLevel+',type:'));
  const timeline=[];
@@ -35,5 +35,9 @@ assert.equal(P.sample('yarn',1050).dy<-.13,true);
 assert.equal(P.sample('yarn',1510).burst.kind,'thread');
 assert.equal(P.sample('yarn',2190).burst.pass,1);
 assert.equal(P.sample('yarn',0,true).key,'yarn_fully_tangled');
+assert.equal(P.sample('tail',800).burst.kind,'tail-swish');
+assert.equal(P.sample('tail',2300).burst.kind,'tail-catch');
+assert.ok(P.sample('tail',1240).dx>.10&&P.sample('tail',1010).dx<-.10);
+assert.equal(P.sample('tail',0,true).key,'tail_lick_tip');
 assert.equal(P.sample('unknown',0),null);
-console.log('PASS yarn/vase/chair phase order, sprite references, reduced motion and pause/resume');
+console.log('PASS tail/yarn/vase/chair phase order, sprite references, reduced motion and pause/resume');
