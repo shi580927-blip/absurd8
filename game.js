@@ -896,9 +896,9 @@ const chefAntics={
     thought:['Не мешайте. Процедура серьёзная.','Do not interrupt. This is a serious procedure.'],reaction:'judging'
   },
   butterfly:{
-    enabled:false,minLevel:4,frames:[['butterfly_notice',500],['butterfly_reach',450,'toy-feather'],['butterfly_catch',350],['butterfly_eat',500],['butterfly_savor',1100,'cat-happy']],
-    phrase:['Закуска прилетела сама.','The snack flew in by itself.'],
-    thought:['Шеф считает это доставкой.','Chef considers this a delivery.'],reaction:'hunting'
+    enabled:true,minLevel:4,type:'butterfly',duration:window.ChefButterfly?.duration||4300,
+    phrase:['Тихо. У Шефа чрезвычайно важное дело.','Quiet. Chef is on very important business.'],
+    thought:['Я её отпустил. Так и было задумано.','I let it go. That was the plan.'],reaction:'innocent'
   },
   yarn:{
     enabled:false,minLevel:5,frames:[['yarn_play',500,'toy-yarn'],['yarn_pounce',450],['yarn_tangle',500],['yarn_more_tangle',550],['yarn_fully_tangled',1100]],
@@ -1020,7 +1020,51 @@ function hideChefAnticSequence(){
   document.querySelector('.game')?.classList.remove('chef-antic-sequence');
   canvas?.classList.remove('show');
   canvas?.setAttribute('aria-hidden','true');
+  document.querySelector('.game')?.classList.remove('chef-butterfly');
+  if(canvas)delete canvas.dataset.butterflyPhase;
   clearChefAnticCanvas();
+}
+function chefButterflyReady(){
+  const image=chefPortrait&&getChefPortraitImage('stalk');
+  return !!(window.ChefButterfly&&chefAnticAtlasReady&&image?.complete&&image.naturalWidth);
+}
+function playChefButterfly(){
+  const scene=window.ChefButterfly, canvas=$('chefAnticCanvas'), ctx=canvas?.getContext('2d');
+  if(!scene||!canvas||!ctx){finishChefAntic('butterfly',true);return}
+  const reduced=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const clock=scene.clock(reduced);
+  document.querySelector('.game').classList.add('chef-butterfly');
+  const tick=now=>{
+    if(!chefAnticRunning)return;
+    const paused=gameIsPaused(), time=clock(now,paused);
+    if(paused){chefAnticRaf=requestAnimationFrame(tick);return}
+    const rect=canvas.getBoundingClientRect(), cat=$('cat').getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
+    const w=rect.width,h=rect.height;
+    if(w<2||h<2){chefAnticRaf=requestAnimationFrame(tick);return}
+    const cw=Math.round(w*dpr),ch=Math.round(h*dpr);
+    if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    const geom={w,h,homeX:cat.left+cat.width/2-rect.left,floor:cat.bottom-rect.top};
+    const shot=scene.sample(time.elapsed,geom,reduced);
+    canvas.dataset.butterflyPhase=shot.phase;
+    const [key,x,y,sw,sh]=scene.frames[shot.cat.pose];
+    const stalking=key==='stalk', atlas=stalking?getChefPortraitImage('stalk'):chefAnticAtlas;
+    const src=stalking?chefPortrait.sheets.stalk:CHEF_ANTIC_ATLAS_SOURCE;
+    const fx=atlas.naturalWidth/src.width,fy=atlas.naturalHeight/src.height;
+    const fit=Math.min(w*.36/sw, h*.49/sh, Math.max(h*.31,cat.height*.88)/sh);
+    const size=stalking?Math.min(fit,Math.max(w*.175,cat.width*.94)/sw):fit;
+    const dw=sw*size,dh=sh*size;
+    ctx.save();
+    ctx.fillStyle='#25112950';ctx.globalAlpha=shot.cat.alpha;
+    ctx.beginPath();ctx.ellipse(shot.cat.x,Math.min(h*.95,geom.floor),dw*.37,Math.max(3,dh*.045),0,0,Math.PI*2);ctx.fill();
+    ctx.translate(shot.cat.x,shot.cat.y);ctx.scale(shot.cat.dir,1);
+    ctx.drawImage(atlas,x*fx,y*fy,sw*fx,sh*fy,-dw/2,-dh,dw,dh);ctx.restore();
+    scene.paintWing(ctx,shot.wing,Math.max(12,Math.min(w*.034,h*.067,38)),shot.spark);
+    if(time.done){finishChefAntic('butterfly');return}
+    chefAnticRaf=requestAnimationFrame(tick);
+  };
+  chefAnticRaf=requestAnimationFrame(tick);
 }
 function playChefAnticFrames(id,antic,index=0){
   if(!chefAnticRunning||index>=antic.frames.length)return;
@@ -1042,7 +1086,7 @@ function playChefAnticFrames(id,antic,index=0){
   };
   chefAnticRaf=requestAnimationFrame(tick)
 }
-function finishChefAntic(id){
+function finishChefAntic(id,cancelled=false){
   const antic=chefAntics[id];
   if(!chefAnticRunning||!antic)return;
   clearTimeout(chefAnticFrameTimer);
@@ -1055,13 +1099,21 @@ function finishChefAntic(id){
   if(id==='groom')state.care.mood=Math.min(100,state.care.mood+4);
   if(id==='sleep'||id==='groom'){save();render(true)}
   $('phrase').textContent=L('Шеф закончил. Можно снова обслуживать.','Chef is finished. Service may resume.');
-  trackEvent('chef_antic_completed',{antic:id});
+  if(id==='butterfly'&&!cancelled){
+    $('phrase').textContent=L('Записано: успешно отпустил бабочку.','Official record: successfully released a butterfly.');
+    showCatThought(antic.reaction,L(...antic.thought));
+  }
+  trackEvent(cancelled?'chef_antic_cancelled':'chef_antic_completed',{antic:id});
   scheduleRoomEvent();
   scheduleChefAntic();
 }
 function runChefAntic(id='fur-rub'){
   const antic=chefAntics[id];
   if(!antic||chefAnticRunning||!EventDirector.canStartMajor('chef-antic'))return false;
+  if(antic.type==='butterfly'&&!chefButterflyReady()){
+    if(testMode)$('phrase').textContent=L('Спрайты погони ещё загружаются.','Chase sprites are still loading.');
+    return false;
+  }
   if(antic.frames&&!chefAnticAtlasReady){
     $('phrase').textContent=chefAnticAtlasFailed?L('Ассеты выходок не загрузились.','Antic assets failed to load.'):L('Выходка ещё загружается…','The antic is still loading…');
     return false
@@ -1074,9 +1126,13 @@ function runChefAntic(id='fur-rub'){
   $('feed').disabled=true;
   const phrase=L(...antic.phrase),thought=L(...antic.thought);
   $('phrase').textContent=phrase;
-  showCatThought(antic.reaction,thought);
+  if(antic.type==='butterfly'){
+    $('catThought').classList.remove('show');clearTimeout(thoughtTimer);clearTimeout(delayedThoughtTimer);
+  }else showCatThought(antic.reaction,thought);
   trackEvent('chef_antic_started',{antic:id});
-  if(antic.type==='css'){
+  if(antic.type==='butterfly'){
+    showChefAnticSequence();playChefButterfly();
+  }else if(antic.type==='css'){
     $('cat').classList.add('chef-antic-rub');
     playSound('cat-soft',.72);
     clearTimeout(chefAnticFrameTimer);
@@ -1091,7 +1147,7 @@ function availableChefAntics(){
   const level=currentLevel()+1;
   return Object.keys(chefAntics).filter(id=>{
     const antic=chefAntics[id];
-    return antic.enabled!==false&&level>=(antic.minLevel||1)&&(!antic.frames||chefAnticAtlasReady)
+    return antic.enabled!==false&&level>=(antic.minLevel||1)&&(!antic.frames||chefAnticAtlasReady)&&(antic.type!=='butterfly'||chefButterflyReady())
   })
 }
 function pickChefAntic(){
