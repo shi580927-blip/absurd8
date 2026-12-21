@@ -824,7 +824,7 @@ h1{margin:2px 0 0;font-size:clamp(1.55rem,5vw,2.15rem);line-height:1;text-shadow
 .game .cat-thought.growing-portrait{right:auto;left:2%;top:20%;width:min(27%,272px);overflow:visible}
 .game .cat-thought.growing-portrait.show{animation:chefPortraitEntry 4s both ease-out}
 .cat-thought #catReactionPortrait{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 12px #29171276)}
-.cat-thought #catReactionPortrait[hidden],.cat-thought #catThoughtImage[hidden]{display:none}
+.cat-thought #catReactionPortrait[hidden],.cat-thought #catThoughtImage[hidden],.cat-thought #catThoughtText[hidden]{display:none}
 .game .cat-thought.growing-portrait strong{background:#2c1b19;color:#fff4d8;border:1px solid #e7b66c}
 @keyframes chefPortraitEntry{
   0%{opacity:0;transform:scale(.45);visibility:visible}

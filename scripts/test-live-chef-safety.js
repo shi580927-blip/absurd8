@@ -7,7 +7,7 @@ function harness(){
     if(selector.includes('.game.layout-mode'))return otherPanel||(!selector.includes(':not(#foodShop)')&&el('foodShop').classList.contains('open'))?el('foodShop'):null;
     if(selector==='.shop.open')return el('foodShop').classList.contains('open')?el('foodShop'):null;
     if(selector==='.game')return el('game');return null;
-  }},$:el,gameIsPaused:()=>paused,adRequestPending:false,adPlaying:false,ysdk:{adv:{showRewardedVideo:({callbacks:c})=>{callbacks=c}}},
+  }},$:el,gameIsPaused:()=>paused,visualReview:false,adRequestPending:false,adPlaying:false,ysdk:{adv:{showRewardedVideo:({callbacks:c})=>{callbacks=c}}},
     L:(ru,en)=>ru,lastAdWatch:0,AD_WATCH_COOLDOWN:300000,trackEvent(){},renderAd(){},render(){},save(){},syncPausedTimers(){},playSound(){},
     localStorage:{setItem(){}},pauseGameForAd(){paused=true;context.adPlaying=true},resumeGameAfterAd(){paused=false;context.adPlaying=false;vm.runInContext("EventDirector.end('ad')",context)}};
   vm.createContext(context);
@@ -25,6 +25,19 @@ for(const outcome of ['reward','cancel','error']){
 for(const major of ['chef-antic','zoomies','level']){const h=harness();h.run(`EventDirector.begin('${major}')`);h.request();assert.equal(h.cb(),undefined);h.run(`EventDirector.end('${major}')`);h.request();assert.ok(h.cb(),'completed scene must permit ad even during scene cooldown')}
 for(const antic of ['sleep','groom','sing']){const h=harness();h.run("EventDirector.begin('chef-antic',100)");h.advance(200);assert.equal(h.run('EventDirector.busy()'),true,'animation must retain ownership after nominal duration');h.run("EventDirector.end('chef-antic')");assert.equal(h.run("EventDirector.canStartMajor('zoomies')"),false);h.request();assert.ok(h.cb(),`ad after ${antic}`)}
 {const h=harness();h.run("EventDirector.begin('zoomies');EventDirector.end('zoomies')");h.advance(89999);assert.equal(h.run("EventDirector.canStartMajor('chef-antic')"),false);h.advance(1);assert.equal(h.run("EventDirector.canStartMajor('chef-antic')"),true)}
+{
+  const h=harness();
+  const manual="EventDirector.canStartMajor('chef-antic',{manualReview:true})";
+  const natural="EventDirector.canStartMajor('chef-antic')";
+  h.run("EventDirector.begin('chef-antic');EventDirector.end('chef-antic')");
+  assert.equal(h.run(manual),false,'manual bypass requires visual review mode');
+  h.context.visualReview=true;
+  assert.equal(h.run(natural),false,'autonomous antics still wait');
+  assert.equal(h.run(manual),true,'next scene is available immediately in visual review');
+  assert.equal(h.run("EventDirector.canStartMajor('zoomies',{manualReview:true})"),false);
+  h.run("EventDirector.begin('zoomies')");
+  assert.equal(h.run(manual),false,'manual review cannot overlap another major scene');
+}
 {const h=harness();h.context.ysdk.adv.showRewardedVideo=()=>{throw Error('SDK failure')};h.el('foodShop').classList.add('open');h.request();assert.equal(h.context.adRequestPending,false);assert.equal(h.run('EventDirector.major'),null);assert.ok(h.el('foodShop').classList.contains('open'))}
 {const h=harness();h.request();const original=h.cb();h.request();assert.equal(h.cb(),original)}
 console.log('Live Chef A: food rewarded, cancellation/errors, exactly-once rewards, locks and cooldowns PASS');
