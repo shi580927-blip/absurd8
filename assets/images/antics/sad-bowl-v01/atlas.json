@@ -1,0 +1,162 @@
+{
+  "name": "KS-sad-bowl-v01",
+  "fps": 24,
+  "loop": false,
+  "size": {
+    "w": 2560,
+    "h": 1920
+  },
+  "frameSize": {
+    "w": 640,
+    "h": 640
+  },
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9
+  },
+  "image": "atlas.webp",
+  "frames": {
+    "sigh0": {
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "sigh1": {
+      "x": 640,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "sigh2": {
+      "x": 1280,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "sigh3": {
+      "x": 1920,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "sigh4": {
+      "x": 0,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "sigh5": {
+      "x": 640,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "hope0": {
+      "x": 1280,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "hope1": {
+      "x": 1920,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "hope2": {
+      "x": 0,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "hope3": {
+      "x": 640,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "hope4": {
+      "x": 1280,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "hope5": {
+      "x": 1920,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    }
+  },
+  "timeline": [
+    {
+      "frame": "sigh0",
+      "ticks": 18
+    },
+    {
+      "frame": "sigh1",
+      "ticks": 12
+    },
+    {
+      "frame": "sigh2",
+      "ticks": 18
+    },
+    {
+      "frame": "sigh3",
+      "ticks": 16
+    },
+    {
+      "frame": "sigh4",
+      "ticks": 10
+    },
+    {
+      "frame": "sigh2",
+      "ticks": 12
+    },
+    {
+      "frame": "sigh1",
+      "ticks": 10
+    },
+    {
+      "frame": "sigh4",
+      "ticks": 16
+    },
+    {
+      "frame": "sigh5",
+      "ticks": 20
+    },
+    {
+      "frame": "hope0",
+      "ticks": 16
+    },
+    {
+      "frame": "hope1",
+      "ticks": 16
+    },
+    {
+      "frame": "hope2",
+      "ticks": 16
+    },
+    {
+      "frame": "hope3",
+      "ticks": 5
+    },
+    {
+      "frame": "hope4",
+      "ticks": 10
+    },
+    {
+      "frame": "hope5",
+      "ticks": 25
+    },
+    {
+      "frame": "hope4",
+      "ticks": 10
+    },
+    {
+      "frame": "hope5",
+      "ticks": 10
+    }
+  ]
+}

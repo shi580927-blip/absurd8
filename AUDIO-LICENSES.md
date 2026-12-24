@@ -77,3 +77,6 @@ License: https://creativecommons.org/publicdomain/zero/1.0/
 
 - The opening offended portrait uses the existing owner's Baun recording `cat-soft.mp3` (gain 0.48); the final satisfied portrait uses `cat-happy.mp3` (gain 0.50). Reuses the source and ownership declared in Cat sounds above. No new audio or music asset, synthesis, third-party fetch, or license is introduced.
 - Each effect is tied to its approved visible frame; existing scene cue lifecycle suppresses duplicates, stops on pause/cancel and respects SFX mute. The legacy room reward effect is skipped when the authored scene starts, avoiding an overlapping random reaction.
+
+## V21 return scene
+Two quiet synchronized cues reuse the restorable owner-supplied Baun meows: `cat-soft.mp3` gain .34 at tick 51 and `cat-happy.mp3` gain .32 at tick 199. No new audio source or music. Existing mute/pause/scene cleanup applies.

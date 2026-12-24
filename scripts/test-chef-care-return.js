@@ -4,7 +4,7 @@ function seed(hours=12,care={hunger:82,mood:78,rest:80}){
  const last=now-hours*hour;
  return {saveVersion:10,economyVersion:1,food:100,total:100,counts:{},offlineReserve:0,lastSeen:last,last,care:{...care,last,nextRequest:now+hour,request:null,bonusUntil:0}};
 }
-function open(h){h.context.document.querySelector=selector=>selector==='.game'?h.get('game'):null;h.run('brandIntroFinished=true;gameplayActive=true');h.context.showCatThought=(kind,text)=>{h.notice={kind,text};h.notices=(h.notices||0)+1};}
+function open(h){h.context.document.querySelector=selector=>selector==='.game'?h.get('game'):null;h.run("brandIntroFinished=true;gameplayActive=true;chefAuthoredLoadState['sad-bowl']='failed'");h.context.showCatThought=(kind,text)=>{h.notice={kind,text};h.notices=(h.notices||0)+1};}
 (async()=>{
  for(const lang of ['ru','en']){
   const h=createGame(lang,{save:seed(72)});
@@ -19,6 +19,9 @@ function open(h){h.context.document.querySelector=selector=>selector==='.game'?h
   const persisted=JSON.parse(h.storage.get('absurd8-test-save'));assert.equal(persisted.care.returnNotice,undefined);
   const reopened=createGame(lang,{save:persisted});reopened.run('finishEconomyLoading()');open(reopened);assert.equal(reopened.run('deliverCareReturnNotice()'),false);assert(reopened.run('state.care.hunger')<=58);assert(reopened.run('state.care.hunger')>57.99);assert.equal(reopened.run('state.food'),100);
  }
+ const updated=createGame('ru',{save:seed(12)});updated.run('finishEconomyLoading()');open(updated);updated.run("chefAuthoredLoadState['sad-bowl']='loading'");assert.equal(updated.run('deliverCareReturnNotice()'),false);assert(updated.run('state.care.returnNotice'));
+ updated.run("chefAuthoredLoadState['sad-bowl']='ready';chefAuthoredAssets['sad-bowl']={timeline:{duration:10000}}");let launches=0;updated.context.runChefAntic=(id)=>{assert.equal(id,'sad-bowl');launches++;return launches>1};
+ assert.equal(updated.run('deliverCareReturnNotice()'),false);assert(updated.run('state.care.returnNotice'));assert.equal(updated.run('deliverCareReturnNotice()'),true);assert.equal(updated.run('deliverCareReturnNotice()'),false);assert.equal(launches,2);assert.equal(updated.run('state.food'),100);assert.equal(updated.notices,undefined);
  const short=createGame('ru',{save:seed(2)});short.run('finishEconomyLoading()');assert(short.run('state.care.hunger')<=76&&short.run('state.care.hunger')>75.99);assert.equal(short.run('state.care.returnNotice'),undefined);
  const floor=createGame('ru',{save:seed(72,{hunger:20,mood:20,rest:20})});floor.run('finishEconomyLoading()');assert.equal(floor.run('state.care.hunger'),18);assert.equal(floor.run('state.care.mood'),18);assert.equal(floor.run('state.care.rest'),18);
  const future=createGame('ru',{save:seed(-2)});future.run('finishEconomyLoading()');assert.equal(future.run('state.care.returnNotice'),undefined);assert.equal(future.run('state.care.hunger'),82);

@@ -500,7 +500,7 @@ if(chefTailV05)chefTailV05.load().then(assets=>{chefTailV05Assets=assets}).catch
 const chefAuthored=window.ChefAuthoredScenes||null,chefAuthoredAssets=Object.create(null),chefAuthoredLoadState=Object.create(null);
 let chefAuthoredWaitingId=null,chefFurPurr=null;
 // The production fallback remains available; explicit review waits for the authored artwork.
-for(const id of ['yarn','vase','overfeed','fur-rub','chair','butterfly','slippers']){
+for(const id of ['yarn','vase','overfeed','fur-rub','chair','butterfly','slippers','sad-bowl']){
   chefAuthoredLoadState[id]=chefAuthored?'loading':'failed';
   if(chefAuthored)chefAuthored.load(id).then(assets=>{chefAuthoredAssets[id]=assets;chefAuthoredLoadState[id]='ready';refreshChefAuthoredReviewStatus(id)}).catch(()=>{chefAuthoredLoadState[id]='failed';refreshChefAuthoredReviewStatus(id)});
 }
@@ -816,6 +816,15 @@ function settleCareReturn(now=Date.now()){
 function deliverCareReturnNotice(){
   const notice=state.care.returnNotice;
   if(!economyReady||!brandIntroFinished||gameIsPaused()||!notice||!EventDirector.canRunIdle())return false;
+  // A return is displayed once, only after the actual assets are ready and the director grants the scene.
+  if(chefAuthoredLoadState['sad-bowl']==='loading'&&Date.now()-notice.at<15000)return false;
+  if(chefAuthoredAssets['sad-bowl']){
+    if(!runChefAntic('sad-bowl',{manualReview:visualReview}))return false;
+    delete state.care.returnNotice;save();
+    if(state.care.hunger<=35)hungerThoughtShown=true;
+    return true;
+  }
+  // Missing/corrupt artwork cannot lock the game or erase the old useful notice.
   delete state.care.returnNotice;save();
   const lines={
     hunger:['Давно не виделись. Шеф ждёт кормления и внимания.','Long time no see. Chef is waiting for food and attention.'],
@@ -913,7 +922,7 @@ function render(updatePanels=false){
   const catImage=chosen?chosen.img:level.img;
   if($('catBody').getAttribute('src')!==catImage)$('catBody').src=catImage;
   const buffet=activeBuffet(),premiumDish=activePremiumDish();
-  const bowlImage=buffetImage(buffet)||premiumDish?.treat.asset||bowlImages[Math.min(li,bowlImages.length-1)];
+  const bowlImage=chefAnticRunning&&lastChefAnticId==='sad-bowl'?bowlImages[0]:buffetImage(buffet)||premiumDish?.treat.asset||bowlImages[Math.min(li,bowlImages.length-1)];
   if($('bowl').getAttribute('src')!==bowlImage)$('bowl').src=bowlImage;
   $('bowl').classList.toggle('buffet-active',!!buffet);
   $('bowl').classList.toggle('premium-dish-active',!!premiumDish);
@@ -1190,6 +1199,11 @@ $('roomEvent').addEventListener('contextmenu',e=>e.preventDefault());
 function pauseGameForAd(){EventDirector.begin('ad');adPlaying=true;stopGameplay();stopAllSounds()}
 function resumeGameAfterAd(){if(!adPlaying)return;adPlaying=false;EventDirector.end('ad');if(!document.querySelector('.shop.open'))startGameplay();ensureMusic();scheduleRoomEvent()}
 const chefAntics={
+  'sad-bowl':{
+    enabled:true,minLevel:1,eventOnly:true,type:'authored-scene',
+    phrase:['Шеф соскучился…','Chef has missed you…'],
+    closing:['О! Вы вернулись. Я тут немного скучал.','Oh! You’re back. I missed you a little.']
+  },
   slippers:{
     enabled:true,minLevel:1,eventOnly:true,type:'authored-scene',
     phrase:['Пойду искать тапки. Меня посетило вдохновение','I am off to find your slippers. Inspiration has struck.'],
@@ -1356,7 +1370,7 @@ function showChefAnticSequence(){
 function hideChefAnticSequence(){
   const canvas=$('chefAnticCanvas');
   cancelAnimationFrame(chefAnticRaf);chefAnticRaf=0;
-  document.querySelector('.game')?.classList.remove('chef-antic-sequence','chef-slippers-away');
+  document.querySelector('.game')?.classList.remove('chef-antic-sequence','chef-slippers-away','chef-sad-bowl-active','chef-overfeed-active');
   canvas?.classList.remove('show');
   canvas?.setAttribute('aria-hidden','true');
   document.querySelector('.game')?.classList.remove('chef-butterfly','chef-prop-scene','chef-tail-v05','chef-authored-scene');
@@ -1496,6 +1510,7 @@ const chefSceneCueSheet={
   chair:[[14,'scratch0_0','chair-scratch',.64],[49,'scratch1_4','chair-scratch',.62],[82,'scratch2_3','chair-scratch',.68],[106,'puff0','chair-rip',.82],[184,'groom4','cat-soft',.46]],
   butterfly:[[36,'flight18','toy-feather',.33],[108,'catch','cat-soft',.48],[161,'nibble','feed',.35],[203,'smug','cat-happy',.53]],
   slippers:[[6,'open0','cat-soft',.48],[224,'settle3','cat-happy',.50]],
+  'sad-bowl':[[51,'sigh3','cat-soft',.34],[199,'hope5','cat-happy',.32]],
   overfeed:[[30,'happy2','feed',.43],[72,'happy4','feed',.44],[119,'urgent1','feed',.46],[171,'frantic2','feed',.50],[194,'frantic5','cat-soft',.43]]
 };
 let chefSceneCuePlayer=null;
@@ -1614,13 +1629,22 @@ function drawChefFurStrands(ctx,w,h,elapsed,duration){
   }
   ctx.restore();
 }
+function drawGrandmaOverfeed(ctx,x,floor,w,h,bodyWidth,elapsed,duration,reduced){
+  const img=$('grandmaOverfeed');if(!img?.complete||!img.naturalWidth||!img.naturalHeight)return false;
+  const gh=Math.min(h*.60,bodyWidth*1.04),gw=gh*img.naturalWidth/img.naturalHeight;
+  const fadeIn=reduced?1:Math.min(1,elapsed/450),fadeOut=reduced?1:Math.min(1,Math.max(0,(duration-elapsed)/400));
+  const gx=Math.max(w*.04,x-bodyWidth*.42-gw*.75)-(1-fadeIn)*gw*.12+(1-fadeOut)*gw*.12;
+  ctx.save();ctx.globalAlpha=fadeIn*fadeOut;ctx.drawImage(img,gx,floor-gh,gw,gh);ctx.restore();return true;
+}
 function playChefAuthoredScene(id,assets,{manualReview=false}={}){
   const canvas=$('chefAnticCanvas'),ctx=canvas?.getContext('2d');
   if(!assets||!canvas||!ctx){finishChefAntic(id,true,assets);return}
   const reduced=!(visualReview&&manualReview)&&!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const clock=chefAuthored.clock(assets.timeline,reduced),fur=id==='fur-rub',slippers=id==='slippers',cue=createChefSceneCuePlayer(id,assets.timeline,reduced);
+  const clock=chefAuthored.clock(assets.timeline,reduced),fur=id==='fur-rub',slippers=id==='slippers',sad=id==='sad-bowl',cue=createChefSceneCuePlayer(id,assets.timeline,reduced);
   if(fur){stopChefFurPurr();chefFurPurr=playSound('cat-purr-15',.72,assets.timeline.duration)||null;}
   document.querySelector('.game').classList.add('chef-authored-scene');canvas.dataset.authoredScene=id;
+  if(sad){document.querySelector('.game').classList.add('chef-sad-bowl-active');$('bowl').src=bowlImages[0];}
+  if(id==='overfeed'&&$('grandmaOverfeed')?.naturalWidth)document.querySelector('.game').classList.add('chef-overfeed-active');
   let portraitShown=false,openingShown=false;
   const tick=now=>{
     if(!chefAnticRunning)return;
@@ -1636,6 +1660,7 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
     const testPanel=fur&&visualReview?$('testPanel'):null;
     const menuLeft=testPanel&&!testPanel.hidden&&!testPanel.classList.contains('compact')?Math.max(0,Math.min(w*.26,testPanel.getBoundingClientRect().right-rect.left+6||0)):0;
     const x=fur?menuLeft+chefFurTravel(w-menuLeft,dw,time.elapsed,assets.timeline.duration):Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left)),floor=fur?h*.98:Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
+    if(id==='overfeed'&&drawGrandmaOverfeed(ctx,x,floor,w,h,dw,time.elapsed,assets.timeline.duration,reduced))document.querySelector('.game').classList.add('chef-overfeed-active');
     if(slippers){
       const motion=chefAuthored.slippersTravel(shot.tick,w,dw,x,reduced);
       document.querySelector('.game').classList.toggle('chef-slippers-away',!motion.opening);
@@ -1729,6 +1754,7 @@ function finishChefAntic(id,cancelled=false,authored=null){
   }
   if(antic.type==='tail-v05'&&!cancelled)$('phrase').textContent=L(...antic.closing);
   if(authored&&!cancelled)$('phrase').textContent=L(...(authored.timeline.portrait?.text||antic.closing));
+  if(id==='sad-bowl')render(true);
   if(completeCareSceneWish(id,cancelled))renderChefWish();
   if(visualReview&&$('reviewSceneStatus'))$('reviewSceneStatus').textContent=L('Можно выбрать следующую сценку','Choose the next scene');
   trackEvent(cancelled?'chef_antic_cancelled':'chef_antic_completed',{antic:id});
@@ -1736,7 +1762,7 @@ function finishChefAntic(id,cancelled=false,authored=null){
   scheduleChefAntic();
 }
 function chefAuthoredReviewStatus(id,manualReview){
-  if(!(visualReview&&manualReview)||!['yarn','vase','overfeed','fur-rub','chair','butterfly','slippers'].includes(id)||chefAuthoredAssets[id])return '';
+  if(!(visualReview&&manualReview)||!['yarn','vase','overfeed','fur-rub','chair','butterfly','slippers','sad-bowl'].includes(id)||chefAuthoredAssets[id])return '';
   return chefAuthoredLoadState[id]==='loading'?L('Новая анимация загружается… Нажми ещё раз после загрузки.','The new animation is loading… Try again once it is ready.'):
     L('Не удалось загрузить новую анимацию. Обнови страницу и попробуй снова.','The new animation could not load. Reload the page and try again.');
 }
@@ -2081,8 +2107,7 @@ function initEconomyTestMode(){
     if(action==='offline'){state.lastSeen=Date.now()-2*3600000;const result=ChefEconomy.settleOffline(state,Date.now(),baseCps());$('phrase').textContent=L(`Тест: ${format(result.gain)} рыбов; резерв ${Math.round(state.offlineReserve)} сек.`,`Test: ${format(result.gain)} fish; reserve ${Math.round(state.offlineReserve)}s.`)}
     if(action==='care-return'){
       const now=Date.now();state.lastSeen=now-12*3600000;state.care.last=state.lastSeen;delete state.care.returnSettledAt;
-      settleCareReturn(now);state.lastSeen=state.last=now;save();deliverCareReturnNotice();
-      $('phrase').textContent=L('Тест: возвращение после 12 часов.','Test: return after 12 hours.');
+      settleCareReturn(now);state.lastSeen=state.last=now;save();if(!deliverCareReturnNotice())$('phrase').textContent=L('Тест: возвращение после 12 часов, сценка ожидает.','Test: return after 12 hours; scene queued.');
     }
     if(action==='scene-wish'){
       const ids=Object.keys(CARE_SCENE_WISHES),index=ids.indexOf(state.care.sceneWish?.scene),id=ids[(index+1)%ids.length];

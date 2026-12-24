@@ -6,7 +6,7 @@ function harness(){
  vm.createContext(c);vm.runInContext(game.match(/function chooseThoughtSide[^\n]+/)[0],c);const run=code=>vm.runInContext(code,c);run(game.slice(game.indexOf('const chefSceneCueSheet='),game.indexOf('function playChefTailV05(')));
  return {run,c,names,activeSounds,soundBank};
 }
-for(const id of ['tail','yarn','vase','chair','butterfly','overfeed','slippers']){
+for(const id of ['tail','yarn','vase','chair','butterfly','overfeed','slippers','sad-bowl']){
  const h=harness(),manifest=id==='tail'?require('../assets/images/antics/tail-v05/KS-tail-animation-v05-atlas.json'):require(`../assets/images/antics/${id}-v01/atlas.json`);
  h.c.timeline=id==='tail'?Tail.createTimeline(manifest):A.createTimeline(id,manifest);const sheet=Array.from(h.run(`chefSceneCueSheet['${id}']`),e=>Array.from(e));
  for(const [tick,key] of sheet)assert.equal(h.c.timeline.sample(tick*1000/24).key,key,id);
