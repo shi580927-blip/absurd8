@@ -545,7 +545,7 @@ function unlockAudio(){
 }
 document.addEventListener('pointerdown',unlockAudio,{capture:true});
 document.addEventListener('keydown',unlockAudio,{capture:true});
-function playSound(name,volume=1,duckDuration=null){if(!state.sfx||gameIsPaused())return;ensureMusic();const source=soundBank[name];if(!source)return;if(name.startsWith('cat-')&&name!=='cat-food')duckMusic(duckDuration??(name==='cat-purr-15'?15000:2200));const player=source.cloneNode();player.volume=volume;activeSounds.add(player);const done=()=>activeSounds.delete(player);player.addEventListener('ended',done,{once:true});player.addEventListener('error',done,{once:true});player.play().catch(done);return player}
+function playSound(name,volume=1,duckDuration=null){if(!state.sfx||gameIsPaused())return;ensureMusic();const source=soundBank[name];if(!source)return;if(name.startsWith('cat-')&&name!=='cat-food'&&duckDuration!==0)duckMusic(duckDuration??(name==='cat-purr-15'?15000:2200));const player=source.cloneNode();player.volume=volume;activeSounds.add(player);const done=()=>activeSounds.delete(player);player.addEventListener('ended',done,{once:true});player.addEventListener('error',done,{once:true});player.play().catch(done);return player}
 let lastFeedSound=0;
 function playFeedSound(){if(Date.now()-lastFeedSound<3200)return;lastFeedSound=Date.now();playSound('feed',.72)}
 let lastPurr=0;
@@ -1374,6 +1374,13 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
   };
   chefAnticRaf=requestAnimationFrame(tick);
 }
+// The quiet care sounds share the scene's single-player cleanup. They do not duck the music.
+function startChefCareCue(name,volume){
+  if(!state.sfx||gameIsPaused()||!(soundBank[name]?.readyState>=2))return;
+  const source=soundBank[name];
+  if(source.url&&[...activeSounds].some(player=>player.url===source.url))return;
+  stopChefSceneCue();chefSceneCuePlayer=playSound(name,volume,0)||null;
+}
 function playChefAnticFrames(id,antic,index=0){
   if(!chefAnticRunning||index>=antic.frames.length)return;
   cancelAnimationFrame(chefAnticRaf);chefAnticRaf=0;
@@ -1383,12 +1390,25 @@ function playChefAnticFrames(id,antic,index=0){
   const previousFrameKey=previousFrame?previousFrame[0]:null;
   const previousOpts=previousFrame?.[3]||{};
   if(sound)playSound(sound,.7);
-  const started=performance.now();
+  const started=performance.now(),sleep=id==='sleep',groom=id==='groom',lick=groom&&frameKey==='groom_lick_leg';
+  let careCueAttempted=false;
   const tick=now=>{
     if(!chefAnticRunning)return;
     const progress=Math.min(1,(now-started)/Math.max(1,duration));
     const blend=previousFrameKey?Math.min(1,progress/.24):1;
     if(!drawChefAnticFrame(frameKey,{id,index,progress,previousFrameKey,previousOpts,opts,blend})){finishChefAntic(id);return}
+    if(sleep||groom){
+      if(gameIsPaused()||!state.sfx)stopChefSceneCue();
+      if(!careCueAttempted&&sleep&&index===0){
+        careCueAttempted=true;
+        if(progress<.24)startChefCareCue('cat-purr-15',.22);
+      }else if(!careCueAttempted&&lick&&blend>=1){
+        careCueAttempted=true;
+        if(progress<=.50)startChefCareCue('feed',.15);
+      }
+      // Never let chewing bleed into the inter-frame gap or a look-away pose.
+      if(groom&&(!lick||progress>=1))stopChefSceneCue();
+    }
     if(progress<1)chefAnticRaf=requestAnimationFrame(tick);
     else chefAnticFrameTimer=setTimeout(()=>index+1<antic.frames.length?playChefAnticFrames(id,antic,index+1):finishChefAntic(id),45);
   };

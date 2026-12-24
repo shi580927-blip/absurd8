@@ -67,3 +67,8 @@ License: https://creativecommons.org/publicdomain/zero/1.0/
 - Current code and this license register contain no active ZapSplat reference. The older Yandex Games checklist's ZapSplat item remains a historical release gate: inspect the final allowlisted archive; do not assume any previous ZapSplat entitlement. No new ZapSplat, NC, attribution-unknown or other unclear assets may enter a commercial build.
 - For all legacy recordings and UI/music files, the historical source/license declarations above are retained. Earlier download dates and exact original-file hashes are not reconstructed; document any missing provenance before a public release. The original feeding source's CC0 is independently confirmed: https://freesound.org/people/bmechtley/sounds/159746/ (bmechtley); feed.mp3 is the recorded feeding sound described in the Feeding sound section, not the generic Kenney pack entry.
 - For each future asset, record original filename, creator, source URL, exact license/version, date downloaded and verified, any required in-game credit, edits and shipped filename; retain license evidence and use local assets via Web Audio, not external runtime requests. If a license requires attribution, include it in game credits as well as documentation. No release without the final archive/audio lifecycle test required by the Yandex and VK checklists.
+
+## V16: sleep and grooming — 2026-12-24
+
+- Sleep reuses the owner's existing cat-purr-15.mp3 at quiet gain; no new recording or music is introduced.
+- Grooming uses the existing feed.mp3 licensed cat-eating recording listed above, played softly only on licking cels and stopped before the pose changes. No new sample or source is introduced; all existing license terms continue to apply.
