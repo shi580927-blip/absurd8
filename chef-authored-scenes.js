@@ -1,7 +1,7 @@
 /* Authored V01 sprite scenes, separate from Tail V05. Manifest-backed, no looping or game state changes. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.ChefAuthoredScenes=api})(typeof globalThis==='undefined'?this:globalThis,function(){
   'use strict';
-  const ids=Object.freeze(['yarn','vase','overfeed','fur-rub','chair','butterfly','slippers']),fps=24,revision='authored-v08';
+  const ids=Object.freeze(['yarn','vase','overfeed','fur-rub','chair','butterfly','slippers']),fps=24,revision='authored-v09';
   const jokes={butterfly:['Записано: успешно отпустил бабочку.','Official record: successfully released a butterfly.'],yarn:['Играл. Проиграл.','I played. I lost.'],vase:['Она сама.','It fell by itself.'],chair:['Так было задумано дизайнером.','The designer intended it this way.'],slippers:['Подписал ваши тапки','I signed your slippers']};
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   const positiveInt=n=>Number.isSafeInteger(n)&&n>0;
@@ -41,6 +41,12 @@
       if(jokes[id]&&text.some((line,i)=>line!==jokes[id][i]))throw Error('Authored portrait must preserve existing joke');
       portrait=Object.freeze({text,startFrame:start,startMs:start*1000/fps,durationMs:(total-start)*1000/fps});
     }
+    let openingPortrait=null;
+    if(data.openingPortrait){
+      const p=data.openingPortrait,text=localizedText(p);
+      if(id!=='slippers'||p.image!=='opening.webp'||p.endFrame!==60||!portrait||portrait.startFrame<=p.endFrame||text[0]!=='Пойду искать тапки. Меня посетило вдохновение'||text[1]!=='I am off to find your slippers. Inspiration has struck.')throw Error('Slippers opening portrait invalid');
+      openingPortrait=Object.freeze({text,endFrame:p.endFrame,durationMs:p.endFrame*1000/fps});
+    }
     const duration=total*1000/fps,reducedDuration=portrait?.durationMs||2000,anchor=Object.freeze({x:data.anchor.x,y:data.anchor.y});
     function sample(elapsed,reduced=false){
       const limit=reduced?reducedDuration:duration,time=clamp(Number.isFinite(elapsed)?elapsed:0,0,limit);
@@ -48,9 +54,10 @@
       const key=entries.find(cell=>tick<cell.end).key;
       const showPortrait=!!portrait&&(reduced||time>=portrait.startMs);
       const portraitProgress=showPortrait?clamp((time-(reduced?0:portrait.startMs))/portrait.durationMs,0,1):0;
-      return {key,frame:frames[key],portrait:showPortrait,portraitProgress,tick};
+      const opening=!!openingPortrait&&!reduced&&tick<openingPortrait.endFrame;
+      return {key,frame:frames[key],portrait:showPortrait,portraitProgress,openingPortrait:opening,openingProgress:opening?time/openingPortrait.durationMs:0,tick};
     }
-    return Object.freeze({sample,anchor,portrait,duration,reducedDuration,totalTicks:total,size:Object.freeze({w:width,h:height})});
+    return Object.freeze({sample,anchor,portrait,openingPortrait,duration,reducedDuration,totalTicks:total,size:Object.freeze({w:width,h:height})});
   }
   function clock(timeline,reduced=false){
     const limit=reduced?timeline.reducedDuration:timeline.duration;
@@ -83,9 +90,10 @@
     const response=await fetcher(base+'atlas.json?v='+revision);
     if(!response.ok)throw Error('Authored manifest unavailable');
     const timeline=createTimeline(id,await response.json());
-    const [atlas,portrait]=await Promise.all([imageLoader(base+'atlas.webp?v='+revision),timeline.portrait?imageLoader(base+'portrait.webp?v='+revision):Promise.resolve(null)]);
+    const [atlas,portrait,openingPortrait]=await Promise.all([imageLoader(base+'atlas.webp?v='+revision),timeline.portrait?imageLoader(base+'portrait.webp?v='+revision):Promise.resolve(null),timeline.openingPortrait?imageLoader(base+'opening.webp?v='+revision):Promise.resolve(null)]);
     if(atlas.naturalWidth!==timeline.size.w||atlas.naturalHeight!==timeline.size.h||timeline.portrait&&(!portrait?.naturalWidth||!portrait?.naturalHeight||portrait.naturalWidth>4096||portrait.naturalHeight>4096))throw Error('Authored image dimensions mismatch');
-    return {timeline,atlas,portrait};
+    if(timeline.openingPortrait&&(!openingPortrait?.naturalWidth||!openingPortrait?.naturalHeight||openingPortrait.naturalWidth>4096||openingPortrait.naturalHeight>4096))throw Error('Opening portrait dimensions mismatch');
+    return {timeline,atlas,portrait,openingPortrait};
   }
   return {ids,fps,createTimeline,clock,load,slippersTravel};
 });

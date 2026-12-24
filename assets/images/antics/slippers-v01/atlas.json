@@ -376,5 +376,13 @@
       "ru": "Подписал ваши тапки",
       "en": "I signed your slippers"
     }
+  },
+  "openingPortrait": {
+    "image": "opening.webp",
+    "endFrame": 60,
+    "text": {
+      "ru": "Пойду искать тапки. Меня посетило вдохновение",
+      "en": "I am off to find your slippers. Inspiration has struck."
+    }
   }
 }

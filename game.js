@@ -1164,7 +1164,6 @@ $('roomEvent').addEventListener('click',()=>{
     if(!state.roomEventCompleted||typeof state.roomEventCompleted!=='object'||Array.isArray(state.roomEventCompleted))state.roomEventCompleted={};
     if(state.roomEventCompleted.yarn!==true)state.roomEventCompleted.yarn=true;
   }
-  playSound(event.sound,.9);if(Math.random()<.45)playSound(Math.random()<.5?'cat-happy-2':'cat-soft',.68);
   $('phrase').textContent=phrase;
   // The room slipper remains the only fish reward. A successful claim can start
   // the authored antic, subject to the existing major-event cooldown. The old
@@ -1172,6 +1171,7 @@ $('roomEvent').addEventListener('click',()=>{
   if(event.id==='slipper'&&typeof runChefAntic==='function'&&runChefAntic('slippers')){
     save();render();return;
   }
+  playSound(event.sound,.9);if(Math.random()<.45)playSound(Math.random()<.5?'cat-happy-2':'cat-soft',.68);
   if(!gameIsPaused()&&EventDirector.canRunIdle())showCatThought('hunting',phrase);
   save();render();scheduleRoomEvent();
 });
@@ -1484,6 +1484,7 @@ const chefSceneCueSheet={
   vase:[[49,'tap1','vase-tap',.68],[109,'push','vase-tap',.69],[138,'break1','vase-break',.82],[181,'innocent','cat-soft',.48]],
   chair:[[14,'scratch0_0','chair-scratch',.64],[49,'scratch1_4','chair-scratch',.62],[82,'scratch2_3','chair-scratch',.68],[106,'puff0','chair-rip',.82],[184,'groom4','cat-soft',.46]],
   butterfly:[[36,'flight18','toy-feather',.33],[108,'catch','cat-soft',.48],[161,'nibble','feed',.35],[203,'smug','cat-happy',.53]],
+  slippers:[[6,'open0','cat-soft',.48],[224,'settle3','cat-happy',.50]],
   overfeed:[[30,'happy2','feed',.43],[72,'happy4','feed',.44],[119,'urgent1','feed',.46],[171,'frantic2','feed',.50],[194,'frantic5','cat-soft',.43]]
 };
 let chefSceneCuePlayer=null;
@@ -1550,12 +1551,12 @@ function playChefTailV05({manualReview=false}={}){
   chefAnticRaf=requestAnimationFrame(tick);
 }
 // Authored props own their overlay and active-time clock. No generic completion portrait.
-function showChefAuthoredPortrait(assets){
+function showChefAuthoredPortrait(assets,{opening=false}={}){
   clearTimeout(thoughtTimer);clearTimeout(delayedThoughtTimer);
   if(chefPortraitRaf)cancelAnimationFrame(chefPortraitRaf);chefPortraitRaf=0;
   const thought=$('catThought'),img=$('catThoughtImage'),canvas=$('catReactionPortrait');
   // Draw the already decoded portrait directly; switching img.src can briefly show the previous scene's face.
-  const portrait=assets.portrait,portraitCtx=canvas?.getContext('2d');
+  const portrait=opening?assets.openingPortrait:assets.portrait,portraitCtx=canvas?.getContext('2d');
   if(portraitCtx&&portrait.naturalWidth&&portrait.naturalHeight){
     // Vase and yarn retain the original tall 330×640 file with unused transparent lower space.
     // Display the visible 330×330 portrait, preserving the original art and attaching the caption.
@@ -1564,15 +1565,15 @@ function showChefAuthoredPortrait(assets){
     portraitCtx.clearRect(0,0,canvas.width,canvas.height);portraitCtx.drawImage(portrait,0,0);canvas.hidden=false;img.hidden=true;
   }
   else{if(canvas)canvas.hidden=true;img.src=portrait.src;img.hidden=false;img.alt=L('Шеф','Chef');}
-  const text=L(...assets.timeline.portrait.text);
+  const text=L(...(opening?assets.timeline.openingPortrait.text:assets.timeline.portrait.text));
   $('catThoughtText').textContent=text;$('catThoughtText').hidden=false;$('phrase').textContent=text;
-  thought.className='cat-thought chef-authored-portrait from-right show';
+  thought.className='cat-thought chef-authored-portrait from-right show'+(opening?' chef-slippers-opening-portrait':'');
   document.querySelector('.game')?.classList.add('chef-authored-portrait-active');
 }
 function hideChefAuthoredPortrait(){
   document.querySelector('.game')?.classList.remove('chef-authored-portrait-active');
   const thought=$('catThought');if(!thought?.classList.contains('chef-authored-portrait'))return;
-  thought.classList.remove('show','chef-authored-portrait');thought.style.removeProperty('--chef-authored-opacity');thought.style.removeProperty('--chef-authored-scale');
+  thought.classList.remove('show','chef-authored-portrait','chef-slippers-opening-portrait');thought.style.removeProperty('--chef-authored-opacity');thought.style.removeProperty('--chef-authored-scale');
 }
 function stopChefFurPurr(){
   if(!chefFurPurr)return;
@@ -1609,7 +1610,7 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
   const clock=chefAuthored.clock(assets.timeline,reduced),fur=id==='fur-rub',slippers=id==='slippers',cue=createChefSceneCuePlayer(id,assets.timeline,reduced);
   if(fur){stopChefFurPurr();chefFurPurr=playSound('cat-purr-15',.72,assets.timeline.duration)||null;}
   document.querySelector('.game').classList.add('chef-authored-scene');canvas.dataset.authoredScene=id;
-  let portraitShown=false;
+  let portraitShown=false,openingShown=false;
   const tick=now=>{
     if(!chefAnticRunning)return;
     const rect=canvas.getBoundingClientRect(),cat=$('cat').getBoundingClientRect(),w=rect.width,h=rect.height;
@@ -1619,7 +1620,7 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     const shot=assets.timeline.sample(time.elapsed,reduced),frame=shot.frame;
-    const scale=fur?Math.min(w*.91/frame.w,h*1.03/frame.h)*CHEF_FUR_DRAW_SCALE:Math.min(w*.70/frame.w,h*.96/frame.h,Math.max(h*.85,cat.height*1.23)/frame.h)*(id==='overfeed'?CHEF_OVERFEED_DRAW_SCALE:CHEF_ANTIC_DRAW_SCALE),dw=frame.w*scale,dh=frame.h*scale;
+    const scale=fur?Math.min(w*.91/frame.w,h*1.03/frame.h)*CHEF_FUR_DRAW_SCALE:Math.min(w*.70/frame.w,h*.96/frame.h,Math.max(h*.85,cat.height*1.23)/frame.h)*(id==='overfeed'?CHEF_OVERFEED_DRAW_SCALE:CHEF_ANTIC_DRAW_SCALE)*(slippers?.90:1),dw=frame.w*scale,dh=frame.h*scale;
     // In the review build keep the large cat in the visible area beside the open test menu.
     const testPanel=fur&&visualReview?$('testPanel'):null;
     const menuLeft=testPanel&&!testPanel.hidden&&!testPanel.classList.contains('compact')?Math.max(0,Math.min(w*.26,testPanel.getBoundingClientRect().right-rect.left+6||0)):0;
@@ -1635,6 +1636,12 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
     }else ctx.drawImage(assets.atlas,frame.x,frame.y,frame.w,frame.h,x-assets.timeline.anchor.x*dw,floor-assets.timeline.anchor.y*dh,dw,dh);
     canvas.dataset.authoredFrame=shot.key;cue(shot.tick);
     if(fur)drawChefFurStrands(ctx,w,h,time.elapsed,assets.timeline.duration);
+    if(shot.openingPortrait&&assets.openingPortrait){
+      if(!openingShown){showChefAuthoredPortrait(assets,{opening:true});openingShown=true;}
+      const p=shot.openingProgress,thought=$('catThought'),fade=100/assets.timeline.openingPortrait.durationMs;
+      thought.style.setProperty('--chef-authored-opacity',String(Math.min(1,p/fade,(1-p)/fade)));
+      thought.style.setProperty('--chef-authored-scale',String(.82+.18*Math.min(1,p/.12)));
+    }else if(openingShown){hideChefAuthoredPortrait();openingShown=false;}
     if(shot.portrait){
       if(!portraitShown){showChefAuthoredPortrait(assets);portraitShown=true}
       const p=shot.portraitProgress,thought=$('catThought'),fade=100/assets.timeline.portrait.durationMs;

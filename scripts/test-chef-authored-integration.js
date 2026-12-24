@@ -128,22 +128,29 @@ for(const id of ['yarn','vase','chair','butterfly','overfeed']){
 // Actual authored Slippers: opening, offscreen pause, return, one portrait, zero extra reward.
 for(const lang of ['ru','en'])for(const reduce of [false,true]){
  const h=harness({lang,review:true,reduce,legacy:false}),actual=require('../assets/images/antics/slippers-v01/atlas.json');
- h.c.chefAuthoredAssets.slippers={timeline:A.createTimeline('slippers',actual),atlas:{naturalWidth:actual.size.w,naturalHeight:actual.size.h},portrait:{src:'portrait.webp'}};
+ h.c.chefAuthoredAssets.slippers={timeline:A.createTimeline('slippers',actual),atlas:{naturalWidth:actual.size.w,naturalHeight:actual.size.h},portrait:{src:'portrait.webp'},openingPortrait:{src:'opening.webp'}};
  assert.equal(h.run("availableChefAntics().includes('slippers')"),false,'room event only, not extra autonomous antic');
  assert.equal(h.run("runChefAntic('slippers',{manualReview:true})"),true);
  assert.equal(h.get('phrase').textContent,lang==='ru'?'Пойду искать тапки. Меня посетило вдохновение':'I am off to find your slippers. Inspiration has struck.');
  h.step(0);assert.equal(h.get('chefAnticCanvas').dataset.slippersPhase,'opening');
+ assert(h.get('catThought').classList.contains('chef-slippers-opening-portrait'));assert.equal(h.get('catThoughtImage').src,'opening.webp');
+ assert.equal(h.get('catThoughtText').textContent,actual.openingPortrait.text[lang]);
+ const draw=h.lastDraw(),full=Math.min(1600*.70,700*.96,Math.max(700*.85,350*1.23));
+ assert(Math.abs(draw[7]-full*.85*.90)<1e-6,'only room cat is 10% smaller');
+ h.pause(true);h.step(3000);assert(h.get('catThought').classList.contains('chef-slippers-opening-portrait'));h.pause(false);h.step(0);
  let seen=new Set(),awayDraw=null;
  for(let n=1;n<actual.timeline.reduce((sum,c)=>sum+c.ticks,0)+2&&h.c.chefAnticRunning;n++){
    h.step();const phase=h.get('chefAnticCanvas').dataset.slippersPhase;
    if(phase)seen.add(phase);
    if(phase==='away'){if(awayDraw===null)awayDraw=h.lastDraw();else assert.equal(h.lastDraw(),awayDraw,'empty room never draws a cat');if(n===130){h.pause(true);h.step(5000);assert.equal(h.get('chefAnticCanvas').dataset.slippersPhase,'away');h.pause(false);h.step(0);}}
-   if(phase&&phase!=='satisfied')assert.equal(h.shows(),0);
+   if(phase&&phase!=='opening'&&phase!=='satisfied')assert.equal(h.get('catThought').classList.contains('show'),false);
+   if(phase==='satisfied')assert.equal(h.get('catThought').classList.contains('chef-slippers-opening-portrait'),false);
  }
  for(const phase of ['opening','depart','away','return','settle','satisfied'])assert(seen.has(phase),phase);
- assert.equal(h.shows(),1);assert.equal(h.get('catThoughtText').textContent,jokes.slippers[lang==='en'?1:0]);
+ assert.equal(h.shows(),2);assert.equal(h.get('catThoughtText').textContent,jokes.slippers[lang==='en'?1:0]);
  assert.equal(h.get('feed').disabled,false);assert.equal(h.major(),null);assert.equal(h.get('game').classList.contains('chef-slippers-away'),false);
- assert.equal(h.c.state.food,50);assert.equal(h.c.state.total,100);assert.equal(h.generic(),0);assert.equal(h.sounds.length,0);
+ assert.equal(h.c.state.food,50);assert.equal(h.c.state.total,100);assert.equal(h.generic(),0);assert.deepEqual(h.sounds.map(s=>s.name),['cat-soft','cat-happy']);assert.equal(h.activeSounds.size,0);
+ assert.equal(h.run("runChefAntic('slippers',{manualReview:true})"),true);h.step(0);assert(h.get('catThought').classList.contains('chef-slippers-opening-portrait'));h.run("finishChefAntic('slippers',true,chefAuthoredAssets.slippers)");assert.equal(h.get('catThought').classList.contains('show'),false);assert.equal(h.get('game').classList.contains('chef-authored-portrait-active'),false);
  if(reduce){assert.equal(h.run("runChefAntic('slippers')"),true);h.step(0);assert.equal(h.get('chefAnticCanvas').dataset.slippersPhase,'satisfied');for(let n=0;n<75&&h.c.chefAnticRunning;n++)h.step();assert.equal(h.c.chefAnticRunning,false);}
 }
 const travel=harness();

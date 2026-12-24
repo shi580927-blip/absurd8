@@ -873,3 +873,7 @@ h1{margin:2px 0 0;font-size:clamp(1.55rem,5vw,2.15rem);line-height:1;text-shadow
 .game.chef-slippers-away #phrase{visibility:hidden}
 .game.chef-slippers-away .cat-thought.chef-authored-portrait{right:5%;width:min(26%,252px);transform-origin:center}
 .game.chef-slippers-away .cat-thought.chef-authored-portrait strong{overflow-wrap:anywhere;white-space:normal}
+
+/* V19: the offended opening portrait is larger than the room sprite and ends before departure. */
+.game .cat-thought.chef-slippers-opening-portrait{right:5%;top:16%;width:min(30%,285px);transform-origin:center}
+.game .cat-thought.chef-slippers-opening-portrait strong{white-space:normal;overflow-wrap:anywhere}

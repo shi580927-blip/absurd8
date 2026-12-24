@@ -25,7 +25,17 @@ for(const change of invalid){const m=manifest();change(m);assert.throws(()=>A.cr
 assert.throws(()=>A.createTimeline('tail',manifest()));
 const wrongChair=manifest('chair');wrongChair.portrait.text={ru:'Шеф доволен.',en:'Chef is satisfied.'};assert.throws(()=>A.createTimeline('chair',wrongChair),/preserve existing joke/);
 (async()=>{
- for(const p of [true,false]){const calls=[];const m=manifest('vase',640,p);const assets=await A.load('vase',{fetcher:async url=>{calls.push(url);return{ok:true,json:async()=>m}},imageLoader:async url=>{calls.push(url);return url.includes('portrait')?{naturalWidth:480,naturalHeight:500,src:url}:{naturalWidth:1920,naturalHeight:640,src:url}}});assert.equal(assets.timeline.duration,11000);assert.equal(!!assets.portrait,p);assert.deepEqual(calls,['assets/images/antics/vase-v01/atlas.json?v=authored-v08','assets/images/antics/vase-v01/atlas.webp?v=authored-v08',...(p?['assets/images/antics/vase-v01/portrait.webp?v=authored-v08']:[])]);}
+ for(const p of [true,false]){const calls=[];const m=manifest('vase',640,p);const assets=await A.load('vase',{fetcher:async url=>{calls.push(url);return{ok:true,json:async()=>m}},imageLoader:async url=>{calls.push(url);return url.includes('portrait')?{naturalWidth:480,naturalHeight:500,src:url}:{naturalWidth:1920,naturalHeight:640,src:url}}});assert.equal(assets.timeline.duration,11000);assert.equal(!!assets.portrait,p);assert.deepEqual(calls,['assets/images/antics/vase-v01/atlas.json?v=authored-v09','assets/images/antics/vase-v01/atlas.webp?v=authored-v09',...(p?['assets/images/antics/vase-v01/portrait.webp?v=authored-v09']:[])]);}
+ const slippers=require('../assets/images/antics/slippers-v01/atlas.json'),calls=[];
+ const a=await A.load('slippers',{fetcher:async()=>({ok:true,json:async()=>slippers}),imageLoader:async url=>{calls.push(url);return {naturalWidth:url.includes('atlas.webp')?3200:512,naturalHeight:url.includes('atlas.webp')?3200:512,src:url}}});
+ assert.equal(a.timeline.duration,12000);assert.equal(a.timeline.sample(0).openingPortrait,true);
+ assert.equal(a.timeline.sample(2499).openingPortrait,true);assert.equal(a.timeline.sample(2500).openingPortrait,false);
+ assert.equal(a.timeline.sample(0,true).openingPortrait,false);assert.equal(a.timeline.sample(0,true).portrait,true);
+ assert.equal(a.timeline.sample(220*1000/24).portrait,true);assert.equal(a.timeline.openingPortrait.text[0],slippers.openingPortrait.text.ru);
+ assert(calls.some(url=>url.includes('opening.webp')));
+ for(const patch of [{image:'wrong.webp'},{endFrame:61},{text:{ru:'bad',en:'bad'}}]){
+   assert.throws(()=>A.createTimeline('slippers',{...slippers,openingPortrait:{...slippers.openingPortrait,...patch}}),/Slippers opening portrait invalid/);
+ }
  await assert.rejects(A.load('yarn',{fetcher:async()=>({ok:false})}));await assert.rejects(A.load('yarn',{fetcher:async()=>({ok:true,json:async()=>manifest()}),imageLoader:async()=>({naturalWidth:1,naturalHeight:1})}));
  console.log('PASS Authored scene manifests: both geometries, full/reduced timeline, RU/EN exact jokes, local assets, validation and preload readiness.');
 })().catch(err=>{console.error(err);process.exitCode=1});

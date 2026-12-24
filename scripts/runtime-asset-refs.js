@@ -20,7 +20,7 @@ const dynamic=h.run(`[
   ...[1,2,3,4].map(n=>\`assets/images/helpers/chef-stage-\${n}.png\`)
 ]`);
 const authored=require('../chef-authored-scenes.js');
-for(const id of authored.ids){const base=`assets/images/antics/${id}-v01/`,manifest=base+'atlas.json',data=JSON.parse(fs.readFileSync(manifest,'utf8'));authored.createTimeline(id,data);dynamic.push(manifest,base+(data.image||'atlas.webp'));if(data.portrait)dynamic.push(base+(data.portrait.image||'portrait.webp'))}
+for(const id of authored.ids){const base=`assets/images/antics/${id}-v01/`,manifest=base+'atlas.json',data=JSON.parse(fs.readFileSync(manifest,'utf8'));authored.createTimeline(id,data);dynamic.push(manifest,base+(data.image||'atlas.webp'));if(data.portrait)dynamic.push(base+(data.portrait.image||'portrait.webp'));if(data.openingPortrait)dynamic.push(base+data.openingPortrait.image)}
 const tail=require('../chef-tail-v05.js'),tailBase='assets/images/antics/tail-v05/',tailManifest=tailBase+'KS-tail-animation-v05-atlas.json',tailData=JSON.parse(fs.readFileSync(tailManifest,'utf8'));tail.createTimeline(tailData);dynamic.push(tailManifest,tailBase+tailData.image,tailBase+tailData.portrait.image);
 const clean=value=>String(value).split('?')[0];
 // Legacy unconverted premium artworks appear only as keys in carpetFood. The live

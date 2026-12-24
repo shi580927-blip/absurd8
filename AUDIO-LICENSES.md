@@ -72,3 +72,8 @@ License: https://creativecommons.org/publicdomain/zero/1.0/
 
 - Sleep reuses the owner's existing cat-purr-15.mp3 at quiet gain; no new recording or music is introduced.
 - Grooming uses the existing feed.mp3 licensed cat-eating recording listed above, played softly only on licking cels and stopped before the pose changes. No new sample or source is introduced; all existing license terms continue to apply.
+
+## V19: Slippers portraits
+
+- The opening offended portrait uses the existing owner's Baun recording `cat-soft.mp3` (gain 0.48); the final satisfied portrait uses `cat-happy.mp3` (gain 0.50). Reuses the source and ownership declared in Cat sounds above. No new audio or music asset, synthesis, third-party fetch, or license is introduced.
+- Each effect is tied to its approved visible frame; existing scene cue lifecycle suppresses duplicates, stops on pause/cancel and respects SFX mute. The legacy room reward effect is skipped when the authored scene starts, avoiding an overlapping random reaction.
