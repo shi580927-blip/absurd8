@@ -251,8 +251,8 @@
     "image": "portrait.webp",
     "startFrame": 218,
     "text": {
-      "ru": "Ба, у меня ещё обед во рту, а ты уже ужин!",
-      "en": "Gran, I’m still chewing lunch and you’re already serving dinner!"
+      "ru": "Место для еды закончилось",
+      "en": "No room left for food"
     }
   }
 }

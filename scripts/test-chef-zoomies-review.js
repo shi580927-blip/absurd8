@@ -22,7 +22,9 @@ for(const previous of ['chef-antic','zoomies']){
  assert.equal(h.run("startZoomies('eight')"),false,'normal gameplay cannot skip cooldown even on a review page');
  h.click();assert.equal(h.run('zoomiesRunning'),true);assert.equal(h.el('feed').disabled,true);assert.equal(h.run('EventDirector.major'),'zoomies');
  assert.equal(h.run('zoomiesPath.kind'),'eight');assert.equal(h.run("startZoomies('walls',{manualReview:true})"),false,'no concurrent duplicate');
- h.pause(true);h.advance(1000);assert.equal(h.run('zoomiesElapsed'),-1600);h.pause(false);h.complete();
+ h.advance(250);h.advance(250);h.advance(250);h.advance(250);h.advance(250);h.advance(250);h.advance(250);h.advance(250);
+ assert.match(h.el('zoomiesCat').style.transform,/scale\(0\.9\)/,'original eight-route actor scale');
+ const beforePause=h.run('zoomiesElapsed');h.pause(true);h.advance(1000);assert.equal(h.run('zoomiesElapsed'),beforePause);h.pause(false);h.complete();
  assert.equal(h.run('zoomiesRunning'),false);assert.equal(h.el('feed').disabled,false);assert.equal(h.run('EventDirector.major'),null);assert.equal(h.run("EventDirector.canStartMajor('chef-antic')"),false);assert.equal(h.run("EventDirector.canStartMajor('chef-antic',{manualReview:true})"),true);
  h.click();assert.equal(h.run('zoomiesRunning'),true,'immediately replay review');h.complete();assert.equal(h.run('zoomiesRunning'),false);assert.equal(h.c.state.food,50);assert.equal(h.c.state.total,100);
 }

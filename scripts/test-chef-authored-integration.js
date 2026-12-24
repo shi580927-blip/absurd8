@@ -79,9 +79,27 @@ for(const review of [false,true])for(const id of ['fur-rub','overfeed'])for(cons
 for(const lang of ['ru','en']){
  const h=harness({lang,review:true});const actual=require('../assets/images/antics/overfeed-v01/atlas.json');
  h.c.chefAuthoredAssets.overfeed={timeline:A.createTimeline('overfeed',actual),atlas:{naturalWidth:actual.size.w,naturalHeight:actual.size.h},portrait:{src:'portrait.webp'}};
- assert.equal(h.run("runChefAntic('overfeed',{manualReview:true})"),true);assert.equal(h.get('phrase').textContent,lang==='ru'?'Бабушка: «Ещё ложечку. Совсем маленькую!»':'Grandma: “One more spoonful. Just a tiny one!”');
+ assert.equal(h.run("runChefAntic('overfeed',{manualReview:true})"),true);assert.equal(h.get('phrase').textContent,lang==='ru'?'Бабушка: «Котик похудел, котика никто не кормит»':'Grandma: “Kitty has lost weight. Nobody feeds the poor thing.”');
  h.step(0);for(let n=0;n<actual.timeline.reduce((sum,c)=>sum+c.ticks,0)+2;n++)h.step();
  assert.equal(h.get('catThoughtText').textContent,actual.portrait.text[lang]);assert.equal(h.get('phrase').textContent,actual.portrait.text[lang]);assert.equal(h.get('feed').disabled,false);
+}
+for(const id of ['fur-rub','overfeed']){
+ const h=harness({review:true});h.ready(id);assert.equal(h.run(`runChefAntic('${id}',{manualReview:true})`),true);h.step(0);
+ const d=h.lastDraw(),full=id==='fur-rub'?Math.min(1600*.91,700*1.03):Math.min(1600*.70,700*.96,Math.max(700*.85,350*1.23));
+ assert(Math.abs(d[7]-full*(id==='fur-rub'?1.10:.78))<1e-6,'per-scene size');
+ assert(Math.abs(d[6]+.9*d[8]-(id==='fur-rub'?700*.98:550))<1e-6,'foreground or unchanged floor');
+}
+// Sleep and singing keep their pre-V13 sizes; grooming intentionally retains the V13 size.
+{
+ const h=harness();let drawn;
+ Object.assign(h.c,{chefAnticAtlasFrames:{sample:{x:0,y:0,w:320,h:400}},chefAnticAtlas:{naturalWidth:320,naturalHeight:400},CHEF_ANTIC_ATLAS_SOURCE:{width:320,height:400},testPaint:{save(){},restore(){},translate(){},rotate(){},scale(){},drawImage(...a){drawn=a}}});
+ h.get('chefAnticCanvas').width=1600;const begin=game.indexOf('function chefAnticMotion('),end=game.indexOf('function drawChefAnticFrame(');
+ vm.runInContext(game.slice(begin,end),h.c);
+ for(const id of ['sleep','sing','groom']){
+  h.run(`paintChefAnticFrame(testPaint,$('chefAnticCanvas'),'sample','${id}',0,0)`);
+  const original=350*(id==='sleep'?.90:.84);
+  assert(Math.abs(drawn[8]-original*(id==='groom'?.85:1))<1e-6,'restored original size: '+id);
+ }
 }
 const travel=harness();
 const x=t=>travel.run(`chefFurTravel(1600,720,${t},11000)`);

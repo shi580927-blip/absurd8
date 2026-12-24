@@ -980,7 +980,7 @@ const chefAntics={
   },
   overfeed:{
     enabled:true,minLevel:1,type:'authored-scene',
-    phrase:['Бабушка: «Ещё ложечку. Совсем маленькую!»','Grandma: “One more spoonful. Just a tiny one!”'],closing:['Ба, у меня ещё обед во рту, а ты уже ужин!','Gran, I’m still chewing lunch and you’re already serving dinner!']
+    phrase:['Бабушка: «Котик похудел, котика никто не кормит»','Grandma: “Kitty has lost weight. Nobody feeds the poor thing.”'],closing:['Место для еды закончилось','No room left for food']
   },
   chair:{
     enabled:true,minLevel:9,type:'prop-scene',duration:window.ChefPropScenes?.duration.chair||4290,
@@ -989,8 +989,8 @@ const chefAntics={
     thought:['Кресло стало авторским.','The chair is now a designer piece.'],reaction:'innocent'
   }
 };
-// Uniform scene scale; preserves floor anchor and the relative size of cat and props.
-const CHEF_ANTIC_DRAW_SCALE=.85;
+// Scale only animations, not the idle cat or portraits; original sizes for sleep/sing/zoomies.
+const CHEF_ANTIC_DRAW_SCALE=.85,CHEF_FUR_DRAW_SCALE=1.10,CHEF_OVERFEED_DRAW_SCALE=.78;
 const chefAnticVisual={
   sleep:{scale:.90,sceneWidth:.62,widthScale:1.08},
   groom:{scale:.84,sceneWidth:.60,widthScale:1.05},
@@ -1042,7 +1042,7 @@ function paintChefAnticFrame(ctx,canvas,frameKey,id,index,progress,alpha=1,opts=
   const catW=Math.max(1,catRect.width*dpr),catH=Math.max(1,catRect.height*dpr);
   const maxH=catH*visual.scale;
   const maxW=Math.min(canvas.width*visual.sceneWidth,catW*visual.widthScale);
-  const fit=Math.min(maxW/sw,maxH/sh)*CHEF_ANTIC_DRAW_SCALE;
+  const fit=Math.min(maxW/sw,maxH/sh)*(['sleep','sing'].includes(id)?1:CHEF_ANTIC_DRAW_SCALE);
   const dw=sw*fit,dh=sh*fit;
   const anchorX=(catRect.left+catRect.width/2-sceneRect.left)*dpr;
   const anchorBottom=(catRect.bottom-sceneRect.top)*dpr;
@@ -1322,11 +1322,11 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     const shot=assets.timeline.sample(time.elapsed,reduced),frame=shot.frame;
-    const scale=(fur?Math.min(w*.91/frame.w,h*1.03/frame.h):Math.min(w*.70/frame.w,h*.96/frame.h,Math.max(h*.85,cat.height*1.23)/frame.h))*CHEF_ANTIC_DRAW_SCALE,dw=frame.w*scale,dh=frame.h*scale;
+    const scale=fur?Math.min(w*.91/frame.w,h*1.03/frame.h)*CHEF_FUR_DRAW_SCALE:Math.min(w*.70/frame.w,h*.96/frame.h,Math.max(h*.85,cat.height*1.23)/frame.h)*(id==='overfeed'?CHEF_OVERFEED_DRAW_SCALE:CHEF_ANTIC_DRAW_SCALE),dw=frame.w*scale,dh=frame.h*scale;
     // In the review build keep the large cat in the visible area beside the open test menu.
     const testPanel=fur&&visualReview?$('testPanel'):null;
     const menuLeft=testPanel&&!testPanel.hidden&&!testPanel.classList.contains('compact')?Math.max(0,Math.min(w*.26,testPanel.getBoundingClientRect().right-rect.left+6||0)):0;
-    const x=fur?menuLeft+chefFurTravel(w-menuLeft,dw,time.elapsed,assets.timeline.duration):Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left)),floor=fur?h*.93:Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
+    const x=fur?menuLeft+chefFurTravel(w-menuLeft,dw,time.elapsed,assets.timeline.duration):Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left)),floor=fur?h*.98:Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
     ctx.drawImage(assets.atlas,frame.x,frame.y,frame.w,frame.h,x-assets.timeline.anchor.x*dw,floor-assets.timeline.anchor.y*dh,dw,dh);canvas.dataset.authoredFrame=shot.key;
     if(fur)drawChefFurStrands(ctx,w,h,time.elapsed,assets.timeline.duration);
     if(shot.portrait){
@@ -1660,7 +1660,7 @@ function tickZoomies(timestamp){
         }
         const frame=zoomiesFrames[Math.floor(zoomiesElapsed/100)%3].src;if(cat.src!==frame)cat.src=frame;
         cat.style.left=`${pose.x}%`;cat.style.top=`${pose.y}%`;
-        cat.style.transform=`translate(-50%,-50%) rotate(${pose.rotation}deg) scale(${pose.scale*CHEF_ANTIC_DRAW_SCALE}) scaleX(${pose.flip})`;
+        cat.style.transform=`translate(-50%,-50%) rotate(${pose.rotation}deg) scale(${pose.scale}) scaleX(${pose.flip})`;
       }
     }else{
       state.zoomiesActiveMs=Math.min(ZOOMIES_INTERVAL,(Number.isFinite(state.zoomiesActiveMs)?Math.max(0,state.zoomiesActiveMs):0)+dt);
