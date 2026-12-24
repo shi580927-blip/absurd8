@@ -305,7 +305,7 @@ function syncZoomiesAudio(){
   zoomiesAudioStarted=true;zoomiesAudio.currentTime=(zoomiesElapsed/1000)%(zoomiesAudio.duration||4);
   zoomiesAudio.play().catch(()=>{});
 }
-const soundNames=['ui-click','feed','buy','error','level','reward','cat-food','cat-happy','cat-happy-2','cat-soft','cat-purr-15','toy-yarn','toy-mouse','toy-slipper','toy-feather','toy-fish'];
+const soundNames=['ui-click','feed','buy','error','level','reward','cat-food','cat-happy','cat-happy-2','cat-soft','cat-purr-15','toy-yarn','toy-mouse','toy-slipper','toy-feather','toy-fish','vase-tap','vase-break','chair-scratch','chair-rip'];
 const soundBank=Object.fromEntries(soundNames.map(name=>{const audio=new WebAudioTrack(`assets/audio/${name}.${soundExt}?v=20260831-9`);audio.preload='auto';return[name,audio]}));
 const backgroundMusic=new WebAudioTrack(`assets/audio/chef-theme.${soundExt}?v=20260910-2`);backgroundMusic.loop=true;backgroundMusic.preload='auto';backgroundMusic.volume=.42;
 const activeSounds=new Set();
@@ -1214,22 +1214,50 @@ function hideChefTailV05Portrait(){
   thought.classList.remove('show','tail-v05-portrait');
   thought.style.removeProperty('--tail-v05-opacity');thought.style.removeProperty('--tail-v05-scale');
 }
+// Authored 24fps cue sheet: each cue is tied to its approved art frame, never a wall-clock timeout.
+const chefSceneCueSheet={
+  tail:[[42,'spin0','toy-slipper',.36],[106,'spin0L','toy-slipper',.36],[166,'spin1','toy-slipper',.38],[197,'catch3','feed',.32],[217,'catch5','cat-happy',.55]],
+  yarn:[[54,'reach2','toy-yarn',.54],[99,'struggle0','toy-yarn',.50],[148,'whirl1','toy-slipper',.35],[212,'whirl1','toy-slipper',.38],[230,'struggle5','cat-soft',.57]],
+  vase:[[49,'tap1','vase-tap',.68],[109,'push','vase-tap',.69],[138,'break1','vase-break',.82],[181,'innocent','cat-soft',.48]],
+  chair:[[14,'scratch0_0','chair-scratch',.64],[49,'scratch1_4','chair-scratch',.62],[82,'scratch2_3','chair-scratch',.68],[106,'puff0','chair-rip',.82],[184,'groom4','cat-soft',.46]],
+  butterfly:[[36,'flight18','toy-feather',.33],[108,'catch','cat-soft',.48],[161,'nibble','feed',.35],[203,'smug','cat-happy',.53]],
+  overfeed:[[30,'happy2','feed',.43],[72,'happy4','feed',.44],[119,'urgent1','feed',.46],[171,'frantic2','feed',.50],[194,'frantic5','cat-soft',.43]]
+};
+let chefSceneCuePlayer=null;
+function stopChefSceneCue(){
+  if(!chefSceneCuePlayer)return;
+  chefSceneCuePlayer.pause();chefSceneCuePlayer.currentTime=0;activeSounds.delete(chefSceneCuePlayer);chefSceneCuePlayer=null;
+}
+function createChefSceneCuePlayer(id,timeline,reduced){
+  const cues=reduced?[]:(chefSceneCueSheet[id]||[]).filter(([tick,frame])=>timeline.sample(tick*1000/24,false).key===frame);
+  let index=0;
+  return tick=>{
+    if(!state.sfx)stopChefSceneCue();
+    let cue=null;
+    while(index<cues.length&&cues[index][0]<=tick)cue=cues[index++];
+    if(!cue||tick-cue[0]>4||!state.sfx||gameIsPaused())return;
+    const [,frame,name,volume]=cue;
+    // Do not play late audio while decoding; a missed effect is safer than an out-of-sync one.
+    if(!(soundBank[name]?.readyState>=2))return;
+    stopChefSceneCue();chefSceneCuePlayer=playSound(name,volume,800)||null;
+  };
+}
 function playChefTailV05({manualReview=false}={}){
   const assets=chefTailV05Assets,canvas=$('chefAnticCanvas'),ctx=canvas?.getContext('2d');
   if(!assets||!canvas||!ctx){finishChefAntic('tail',true);return}
   // Explicit preview is a visual inspection of the full animation, even with reduced-motion OS preference.
   // Ordinary automatic events still respect the preference (including during an open review session).
   const reduced=!(visualReview&&manualReview)&&!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const clock=chefTailV05.clock(reduced);
+  const clock=chefTailV05.clock(reduced),cue=createChefSceneCuePlayer('tail',assets.timeline,reduced);
   document.querySelector('.game').classList.add('chef-tail-v05');
   let portraitShown=false;
   const tick=now=>{
     if(!chefAnticRunning)return;
     const paused=gameIsPaused(),time=clock(now,paused);
-    if(paused){chefAnticRaf=requestAnimationFrame(tick);return}
+    if(paused){stopChefSceneCue();chefAnticRaf=requestAnimationFrame(tick);return}
     const rect=canvas.getBoundingClientRect(),cat=$('cat').getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
     const w=rect.width,h=rect.height;
-    if(w<2||h<2){chefAnticRaf=requestAnimationFrame(tick);return}
+    if(w<2||h<2){stopChefSceneCue();chefAnticRaf=requestAnimationFrame(tick);return}
     const cw=Math.round(w*dpr),ch=Math.round(h*dpr);
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
@@ -1241,7 +1269,7 @@ function playChefTailV05({manualReview=false}={}){
     const floor=Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
     const corrected=assets.cleanCels?.[shot.key];
     ctx.drawImage(corrected||assets.atlas,corrected?0:frame.x,corrected?0:frame.y,frame.w,frame.h,x-assets.timeline.anchor.x*dw,floor-assets.timeline.anchor.y*dh,dw,dh);
-    canvas.dataset.tailFrame=shot.key;
+    canvas.dataset.tailFrame=shot.key;cue(shot.tick);
     if(shot.portrait){
       if(!portraitShown){showChefTailV05Portrait();portraitShown=true}
       // Scale only the portrait UI, not the approved cels, and pause it with the scene.
@@ -1265,7 +1293,13 @@ function showChefAuthoredPortrait(assets){
   const thought=$('catThought'),img=$('catThoughtImage'),canvas=$('catReactionPortrait');
   // Draw the already decoded portrait directly; switching img.src can briefly show the previous scene's face.
   const portrait=assets.portrait,portraitCtx=canvas?.getContext('2d');
-  if(portraitCtx&&portrait.naturalWidth&&portrait.naturalHeight){canvas.width=portrait.naturalWidth;canvas.height=portrait.naturalHeight;portraitCtx.clearRect(0,0,canvas.width,canvas.height);portraitCtx.drawImage(portrait,0,0);canvas.hidden=false;img.hidden=true;}
+  if(portraitCtx&&portrait.naturalWidth&&portrait.naturalHeight){
+    // Vase and yarn retain the original tall 330×640 file with unused transparent lower space.
+    // Display the visible 330×330 portrait, preserving the original art and attaching the caption.
+    const padded=portrait.naturalWidth===330&&portrait.naturalHeight===640;
+    canvas.width=portrait.naturalWidth;canvas.height=padded?330:portrait.naturalHeight;
+    portraitCtx.clearRect(0,0,canvas.width,canvas.height);portraitCtx.drawImage(portrait,0,0);canvas.hidden=false;img.hidden=true;
+  }
   else{if(canvas)canvas.hidden=true;img.src=portrait.src;img.hidden=false;img.alt=L('Шеф','Chef');}
   const text=L(...assets.timeline.portrait.text);
   $('catThoughtText').textContent=text;$('catThoughtText').hidden=false;$('phrase').textContent=text;
@@ -1309,7 +1343,7 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
   const canvas=$('chefAnticCanvas'),ctx=canvas?.getContext('2d');
   if(!assets||!canvas||!ctx){finishChefAntic(id,true,assets);return}
   const reduced=!(visualReview&&manualReview)&&!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const clock=chefAuthored.clock(assets.timeline,reduced),fur=id==='fur-rub';
+  const clock=chefAuthored.clock(assets.timeline,reduced),fur=id==='fur-rub',cue=createChefSceneCuePlayer(id,assets.timeline,reduced);
   if(fur){stopChefFurPurr();chefFurPurr=playSound('cat-purr-15',.72,assets.timeline.duration)||null;}
   document.querySelector('.game').classList.add('chef-authored-scene');canvas.dataset.authoredScene=id;
   let portraitShown=false;
@@ -1317,7 +1351,7 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
     if(!chefAnticRunning)return;
     const rect=canvas.getBoundingClientRect(),cat=$('cat').getBoundingClientRect(),w=rect.width,h=rect.height;
     const paused=gameIsPaused()||w<2||h<2,time=clock(now,paused);
-    if(paused){if(fur)stopChefFurPurr();chefAnticRaf=requestAnimationFrame(tick);return}
+    if(paused){if(fur)stopChefFurPurr();stopChefSceneCue();chefAnticRaf=requestAnimationFrame(tick);return}
     const dpr=Math.min(2,window.devicePixelRatio||1),cw=Math.round(w*dpr),ch=Math.round(h*dpr);
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
@@ -1327,7 +1361,7 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
     const testPanel=fur&&visualReview?$('testPanel'):null;
     const menuLeft=testPanel&&!testPanel.hidden&&!testPanel.classList.contains('compact')?Math.max(0,Math.min(w*.26,testPanel.getBoundingClientRect().right-rect.left+6||0)):0;
     const x=fur?menuLeft+chefFurTravel(w-menuLeft,dw,time.elapsed,assets.timeline.duration):Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left)),floor=fur?h*.98:Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
-    ctx.drawImage(assets.atlas,frame.x,frame.y,frame.w,frame.h,x-assets.timeline.anchor.x*dw,floor-assets.timeline.anchor.y*dh,dw,dh);canvas.dataset.authoredFrame=shot.key;
+    ctx.drawImage(assets.atlas,frame.x,frame.y,frame.w,frame.h,x-assets.timeline.anchor.x*dw,floor-assets.timeline.anchor.y*dh,dw,dh);canvas.dataset.authoredFrame=shot.key;cue(shot.tick);
     if(fur)drawChefFurStrands(ctx,w,h,time.elapsed,assets.timeline.duration);
     if(shot.portrait){
       if(!portraitShown){showChefAuthoredPortrait(assets);portraitShown=true}
@@ -1365,6 +1399,7 @@ function finishChefAntic(id,cancelled=false,authored=null){
   if(!chefAnticRunning||!antic)return;
   clearTimeout(chefAnticFrameTimer);
   chefAnticRunning=false;
+  stopChefSceneCue();
   if(id==='fur-rub')stopChefFurPurr();
   $('cat').classList.remove('chef-antic-rub');
   hideChefAnticSequence();

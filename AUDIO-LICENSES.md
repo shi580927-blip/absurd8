@@ -49,3 +49,13 @@ The yarn, mouse, slipper, feather, fish and crystal level-transition sounds were
 - The final game file is already normalized; it plays at normal WebAudio gain while the background music is strongly ducked during the event.
 - The clip is played once per zoomies event and is not looped.
 - Rights: original recording supplied by the game owner for use in the game and promotional materials. No third-party attribution is required.
+
+## Authored antics foley (V15)
+These four effects use existing non-musical recordings (no generated replacements); the public MP3 previews/files were trimmed, level-matched and converted to mono MP3. All source recordings are CC0 1.0; credits are retained for transparency.
+
+- `vase-tap.mp3`: Muldoonsamuel55, [GLASS BELL TAPPING SOUND](https://commons.wikimedia.org/wiki/File:GLASS_BELL_TAPPING_SOUND.wav), CC0 1.0. Segment 0.06–0.59 s.
+- `vase-break.mp3`: zerolagtime, [Breaking a Vase (remix)](https://freesound.org/people/zerolagtime/sounds/214336/), CC0 1.0. Public preview segment 0–1.40 s.
+- `chair-scratch.mp3`: Samantha_Dolman, [Cat Scratching A Post](https://freesound.org/people/Samantha_Dolman/sounds/490730/), CC0 1.0. Public preview segment 13.63–14.75 s.
+- `chair-rip.mp3`: reg7783, [cloth_ripping.wav](https://freesound.org/people/reg7783/sounds/133440/), CC0 1.0. Public preview segment 3.64–5.12 s.
+
+License: https://creativecommons.org/publicdomain/zero/1.0/
