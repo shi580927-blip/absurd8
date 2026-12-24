@@ -1650,7 +1650,7 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     const shot=assets.timeline.sample(time.elapsed,reduced),frame=shot.frame;
-    const scale=fur?Math.min(w*.91/frame.w,h*1.03/frame.h)*CHEF_FUR_DRAW_SCALE:Math.min(w*.70/frame.w,h*.96/frame.h,Math.max(h*.85,cat.height*1.23)/frame.h)*(id==='overfeed'?CHEF_OVERFEED_DRAW_SCALE:CHEF_ANTIC_DRAW_SCALE)*(slippers?.90:1),dw=frame.w*scale,dh=frame.h*scale;
+    const scale=fur?Math.min(w*.91/frame.w,h*1.03/frame.h)*CHEF_FUR_DRAW_SCALE:Math.min(w*.70/frame.w,h*.96/frame.h,Math.max(h*.85,cat.height*1.23)/frame.h)*(id==='overfeed'?CHEF_OVERFEED_DRAW_SCALE:CHEF_ANTIC_DRAW_SCALE)*(slippers?.90:sad?.88:1),dw=frame.w*scale,dh=frame.h*scale;
     // In the review build keep the large cat in the visible area beside the open test menu.
     const testPanel=fur&&visualReview?$('testPanel'):null;
     const menuLeft=testPanel&&!testPanel.hidden&&!testPanel.classList.contains('compact')?Math.max(0,Math.min(w*.26,testPanel.getBoundingClientRect().right-rect.left+6||0)):0;

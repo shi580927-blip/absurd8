@@ -37,7 +37,7 @@ for(const review of [false,true]){const h=harness({review,reduce:true});h.ready(
  h.run("finishChefAntic('overfeed',true,chefAuthoredAssets.overfeed)");assert(!h.get('game').classList.contains('chef-overfeed-active'));assert.equal(h.c.state.food,50);
 }
 {
- const h=harness();h.ready('sad-bowl',false);assert(!h.run("availableChefAntics().includes('sad-bowl')"));assert(h.run("runChefAntic('sad-bowl',{manualReview:true})"));h.step(0);assert(h.get('game').classList.contains('chef-sad-bowl-active'));assert.equal(h.get('bowl').src,'assets/images/bowl-empty.png');
+ const h=harness();h.ready('sad-bowl',false);assert(!h.run("availableChefAntics().includes('sad-bowl')"));assert(h.run("runChefAntic('sad-bowl',{manualReview:true})"));h.step(0);assert(h.get('game').classList.contains('chef-sad-bowl-active'));assert.equal(h.get('bowl').src,'assets/images/bowl-empty.png'); const draw=h.lastDraw(),full=Math.min(1600*.70,700*.96,Math.max(700*.85,350*1.23));assert(Math.abs(draw[7]-full*.85*.88)<1e-6,'sad return alone is 12% smaller');assert(Math.abs(draw[6]+.9*draw[8]-550)<1e-6,'floor anchor preserved');
  h.run("finishChefAntic('sad-bowl',false,chefAuthoredAssets['sad-bowl'])");assert(!h.get('game').classList.contains('chef-sad-bowl-active'));assert.equal(h.get('feed').disabled,false);assert.equal(h.c.state.food,50);
 }
 // A cold explicit review must never show a legacy clip, even while reduced motion is enabled.
