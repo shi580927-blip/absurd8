@@ -2,11 +2,11 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.ChefTailV05=api})(typeof globalThis==='undefined'?this:globalThis,function(){
   'use strict';
   const base='assets/images/antics/tail-v05/';
-  const fps=24,totalTicks=290,portraitTick=225;
+  const fps=24,totalTicks=297,portraitTick=243;
   const duration=totalTicks*1000/fps,portraitStart=portraitTick*1000/fps,portraitDuration=(totalTicks-portraitTick)*1000/fps;
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   function createTimeline(data){
-    if(data?.name!=='KS-tail-animation-v05'||data.fps!==fps||data.loop!==false||data.frameSize?.w!==512||data.frameSize?.h!==512||data.size?.w!==3072||data.size?.h!==2560||data.anchor?.x!==.5||data.anchor?.y!==.890625||data.portrait?.startFrame!==portraitTick||data.portrait?.text!=='Хвост повержен. Я великолепен.'||data.image!=='KS-tail-animation-v05-atlas.webp'||data.portrait?.image!=='KS-tail-animation-v05-portrait.webp')throw Error('Tail V05 manifest mismatch');
+    if(data?.name!=='KS-tail-animation-v05'||data.fps!==fps||data.loop!==false||data.frameSize?.w!==512||data.frameSize?.h!==512||data.size?.w!==3072||data.size?.h!==2560||data.anchor?.x!==.5||data.anchor?.y!==.890625||data.portrait?.startFrame!==portraitTick||data.portrait?.durationMs!==portraitDuration||data.portrait?.text!=='Хвост повержен. Я великолепен.'||data.image!=='KS-tail-animation-v05-atlas.webp'||data.portrait?.image!=='KS-tail-animation-v05-portrait.webp')throw Error('Tail V05 manifest mismatch');
     const entries=[],frames=data.frames;
     if(Object.keys(frames).length!==29)throw Error('Tail V05 expected 29 drawings');
     for(const frame of Object.values(frames)){
@@ -82,7 +82,7 @@
     const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(Error('Tail V05 image unavailable'));image.src=url;
   });}
   async function load(){
-    const response=await fetch(base+'KS-tail-animation-v05-atlas.json');
+    const response=await fetch(base+'KS-tail-animation-v05-atlas.json?v=popup-delay');
     if(!response.ok)throw Error('Tail V05 manifest unavailable');
     const data=await response.json(),timeline=createTimeline(data);
     const [atlas,portrait]=await Promise.all([loadImage(base+data.image),loadImage(base+data.portrait.image)]);

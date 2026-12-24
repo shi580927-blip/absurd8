@@ -24,7 +24,7 @@ for(const lang of ['ru','en'])for(const reduced of [false,true]){
   assert.equal(h.get('chefAnticCanvas').dataset.tailFrame,'twitch0','explicit review always starts at first pose');
   // Check all authored intermediate cels and all three spin stretches, not just the final frame.
   const spinPasses=[];let inSpin=false;
-  for(let i=1;i<=224;i++){
+  for(let i=1;i<Tail.portraitTick;i++){
    h.step(); const expectedFrame=Tail.createTimeline(data).sample(i*1000/24).key,actual=h.get('chefAnticCanvas').dataset.tailFrame;
    assert.equal(actual,expectedFrame,`manual review tick ${i}`);
    const corrected=h.c.chefTailV05Assets.cleanCels[actual],source=h.lastDraw();
@@ -39,7 +39,10 @@ for(const lang of ['ru','en'])for(const reduced of [false,true]){
   // Tick boundary floating arithmetic may differ by an ulp; tolerate one draw interval at this crossing.
   if(h.portraitShows()<run)h.step();
   assert.equal(h.portraitShows(),run);assert.equal(h.get('catThought').classList.contains('from-right'),true);assert.equal(h.get('game').classList.contains('chef-tail-v05-portrait-active'),true);assert.equal(h.get('catThoughtText').textContent,expected);assert.equal(h.get('chefAnticCanvas').dataset.tailFrame,'catch5');
-  for(let i=0;i<80&&h.c.chefAnticRunning;i++)h.step();
+  // Caption starts only at the delayed authored threshold, and the 100ms fade gives over 2s full opacity.
+  for(let i=0;i<3;i++)h.step();assert.equal(Number(h.get('catThought').style.getPropertyValue('--tail-v05-opacity')),1);
+  for(let i=0;i<47;i++)h.step();assert.equal(Number(h.get('catThought').style.getPropertyValue('--tail-v05-opacity')),1);
+  for(let i=0;i<10&&h.c.chefAnticRunning;i++)h.step();
   assert.equal(h.c.chefAnticRunning,false);assert.equal(h.get('feed').disabled,false);assert.equal(h.major(),null);assert.equal(h.get('catThought').classList.contains('show'),false);assert.equal(h.get('game').classList.contains('chef-tail-v05-portrait-active'),false);
   assert.equal(h.get('chefAnticCanvas').classList.contains('show'),false);assert.equal(h.get('phrase').textContent,expected);assert.equal(h.generic(),0);
   assert.equal(h.events.filter(x=>x.event==='chef_antic_started').length,run);assert.equal(h.events.filter(x=>x.event==='chef_antic_completed').length,run);assert(h.draws()>0);
@@ -49,7 +52,7 @@ for(const lang of ['ru','en'])for(const reduced of [false,true]){
 for(const review of [false,true])for(const manual of [false,...(!review?[true]:[])]){
  const h=harness('ru',true,review);h.ready();assert.equal(h.run(`runChefAntic('tail',{manualReview:${manual}})`),true);h.step(0);
  assert.equal(h.get('chefAnticCanvas').dataset.tailFrame,'catch5');assert.equal(h.portraitShows(),1);
- for(let i=0;i<66;i++)h.step();assert.equal(h.c.chefAnticRunning,false);assert.equal(h.get('feed').disabled,false);
+ for(let i=0;i<55;i++)h.step();assert.equal(h.c.chefAnticRunning,false);assert.equal(h.get('feed').disabled,false);
 }
 {const h=harness();h.get('catThought').className='cat-thought happy from-left show';h.get('game').classList.add('chef-tail-v05-portrait-active');h.run('hideChefTailV05Portrait()');assert.equal(h.get('catThought').className,'cat-thought happy from-left show');assert.equal(h.get('game').classList.contains('chef-tail-v05-portrait-active'),false)}
 console.log('PASS Tail V05 actual scene controller: readiness/no lock, run/overlap, outrage+pause, single popup, completion, feed unlocked, immediate replay, RU/EN and reduced motion.');

@@ -419,20 +419,20 @@
     },
     {
       "frame": "catch5",
-      "ticks": 8,
-      "durationMs": 333.333
+      "ticks": 26,
+      "durationMs": 1083.333
     },
     {
       "frame": "catch5",
-      "ticks": 65,
-      "durationMs": 2708.333
+      "ticks": 54,
+      "durationMs": 2250.0
     }
   ],
   "portrait": {
     "image": "KS-tail-animation-v05-portrait.webp",
-    "startFrame": 225,
+    "startFrame": 243,
     "text": "Хвост повержен. Я великолепен.",
-    "durationMs": 2708
+    "durationMs": 2250
   },
   "note": "Play once, ease in portrait at end, no direct return jump; restore idle separately. Spin frames support brief rotation."
 }

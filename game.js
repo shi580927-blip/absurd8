@@ -918,7 +918,7 @@ const chefAntics={
     thought:['Свидетелей нет. Значит, ваза сама.','No witnesses. Therefore, the vase did it itself.'],reaction:'innocent'
   },
   tail:{
-    enabled:true,minLevel:7,type:'tail-v05',duration:chefTailV05?.duration||290000/24,
+    enabled:true,minLevel:7,type:'tail-v05',duration:chefTailV05?.duration||297000/24,
     phrase:['Шеф заметил хвост.','Chef has spotted a tail.'],
     closing:['Хвост повержен. Я великолепен.','The tail is vanquished. I am magnificent.']
   },
@@ -1188,7 +1188,9 @@ function playChefTailV05({manualReview=false}={}){
       if(!portraitShown){showChefTailV05Portrait();portraitShown=true}
       // Scale only the portrait UI, not the approved cels, and pause it with the scene.
       const p=shot.portraitProgress,thought=$('catThought');
-      const opacity=reduced?1:Math.min(1,p/.12,(1-p)/.12);
+      // Brief 100ms fades leave the final caption fully opaque for just over two seconds.
+      const fade=100/chefTailV05.portraitDuration;
+      const opacity=reduced?1:Math.min(1,p/fade,(1-p)/fade);
       const zoom=reduced?1:.86+.14*Math.min(1,p/.16);
       thought.style.setProperty('--tail-v05-opacity',String(opacity));
       thought.style.setProperty('--tail-v05-scale',String(zoom));
