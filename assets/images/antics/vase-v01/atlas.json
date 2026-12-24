@@ -1,0 +1,288 @@
+{
+  "name": "KS-vase-v01",
+  "fps": 24,
+  "loop": false,
+  "size": {
+    "w": 3840,
+    "h": 3200
+  },
+  "frameSize": {
+    "w": 640,
+    "h": 640
+  },
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9
+  },
+  "image": "atlas.webp",
+  "frames": {
+    "watch": {
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "raise": {
+      "x": 640,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "touch": {
+      "x": 1280,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "tap1": {
+      "x": 1920,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "tap2": {
+      "x": 2560,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "tap3": {
+      "x": 3200,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "tap4": {
+      "x": 0,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "retract": {
+      "x": 640,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "watch2": {
+      "x": 1280,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "push": {
+      "x": 1920,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "fall0": {
+      "x": 2560,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "fall1": {
+      "x": 3200,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "fall2": {
+      "x": 0,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "fall3": {
+      "x": 640,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "fall4": {
+      "x": 1280,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "fall5": {
+      "x": 1920,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "fall6": {
+      "x": 2560,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "fall7": {
+      "x": 3200,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "fall8": {
+      "x": 0,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "fall9": {
+      "x": 640,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "break1": {
+      "x": 1280,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "break2": {
+      "x": 1920,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "break3": {
+      "x": 2560,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "lookdown": {
+      "x": 3200,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "innocent": {
+      "x": 0,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    }
+  },
+  "timeline": [
+    {
+      "frame": "watch",
+      "ticks": 28
+    },
+    {
+      "frame": "raise",
+      "ticks": 13
+    },
+    {
+      "frame": "touch",
+      "ticks": 8
+    },
+    {
+      "frame": "tap1",
+      "ticks": 4
+    },
+    {
+      "frame": "tap2",
+      "ticks": 4
+    },
+    {
+      "frame": "tap3",
+      "ticks": 4
+    },
+    {
+      "frame": "tap4",
+      "ticks": 4
+    },
+    {
+      "frame": "retract",
+      "ticks": 10
+    },
+    {
+      "frame": "watch2",
+      "ticks": 23
+    },
+    {
+      "frame": "raise",
+      "ticks": 11
+    },
+    {
+      "frame": "push",
+      "ticks": 9
+    },
+    {
+      "frame": "fall0",
+      "ticks": 2
+    },
+    {
+      "frame": "fall1",
+      "ticks": 2
+    },
+    {
+      "frame": "fall2",
+      "ticks": 2
+    },
+    {
+      "frame": "fall3",
+      "ticks": 2
+    },
+    {
+      "frame": "fall4",
+      "ticks": 2
+    },
+    {
+      "frame": "fall5",
+      "ticks": 2
+    },
+    {
+      "frame": "fall6",
+      "ticks": 2
+    },
+    {
+      "frame": "fall7",
+      "ticks": 2
+    },
+    {
+      "frame": "fall8",
+      "ticks": 2
+    },
+    {
+      "frame": "fall9",
+      "ticks": 2
+    },
+    {
+      "frame": "break1",
+      "ticks": 4
+    },
+    {
+      "frame": "break2",
+      "ticks": 4
+    },
+    {
+      "frame": "break3",
+      "ticks": 4
+    },
+    {
+      "frame": "lookdown",
+      "ticks": 31
+    },
+    {
+      "frame": "innocent",
+      "ticks": 28
+    },
+    {
+      "frame": "innocent",
+      "ticks": 54
+    }
+  ],
+  "portrait": {
+    "image": "portrait.webp",
+    "startFrame": 209,
+    "text": {
+      "ru": "Она сама.",
+      "en": "It fell by itself."
+    }
+  }
+}

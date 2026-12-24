@@ -1,0 +1,226 @@
+{
+  "name": "KS-yarn-v01",
+  "fps": 24,
+  "loop": false,
+  "size": {
+    "w": 3840,
+    "h": 1920
+  },
+  "frameSize": {
+    "w": 640,
+    "h": 640
+  },
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9
+  },
+  "image": "atlas.webp",
+  "frames": {
+    "reach0": {
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "reach1": {
+      "x": 640,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "reach2": {
+      "x": 1280,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "reach3": {
+      "x": 1920,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "reach4": {
+      "x": 2560,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "reach5": {
+      "x": 3200,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "struggle0": {
+      "x": 0,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "struggle1": {
+      "x": 640,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "struggle2": {
+      "x": 1280,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "struggle3": {
+      "x": 1920,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "struggle4": {
+      "x": 2560,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "struggle5": {
+      "x": 3200,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "whirl0": {
+      "x": 0,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "whirl1": {
+      "x": 640,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "whirl2": {
+      "x": 1280,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "whirl3": {
+      "x": 1920,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    }
+  },
+  "timeline": [
+    {
+      "frame": "reach1",
+      "ticks": 16
+    },
+    {
+      "frame": "reach0",
+      "ticks": 12
+    },
+    {
+      "frame": "reach1",
+      "ticks": 9
+    },
+    {
+      "frame": "reach0",
+      "ticks": 9
+    },
+    {
+      "frame": "reach1",
+      "ticks": 8
+    },
+    {
+      "frame": "reach2",
+      "ticks": 12
+    },
+    {
+      "frame": "reach3",
+      "ticks": 9
+    },
+    {
+      "frame": "reach4",
+      "ticks": 10
+    },
+    {
+      "frame": "reach5",
+      "ticks": 14
+    },
+    {
+      "frame": "struggle0",
+      "ticks": 13
+    },
+    {
+      "frame": "struggle1",
+      "ticks": 18
+    },
+    {
+      "frame": "struggle0",
+      "ticks": 8
+    },
+    {
+      "frame": "struggle1",
+      "ticks": 10
+    },
+    {
+      "frame": "whirl1",
+      "ticks": 3
+    },
+    {
+      "frame": "whirl2",
+      "ticks": 3
+    },
+    {
+      "frame": "whirl1",
+      "ticks": 3
+    },
+    {
+      "frame": "whirl2",
+      "ticks": 3
+    },
+    {
+      "frame": "whirl1",
+      "ticks": 3
+    },
+    {
+      "frame": "whirl2",
+      "ticks": 3
+    },
+    {
+      "frame": "struggle2",
+      "ticks": 13
+    },
+    {
+      "frame": "struggle3",
+      "ticks": 11
+    },
+    {
+      "frame": "struggle2",
+      "ticks": 9
+    },
+    {
+      "frame": "struggle4",
+      "ticks": 13
+    },
+    {
+      "frame": "struggle5",
+      "ticks": 24
+    },
+    {
+      "frame": "struggle5",
+      "ticks": 54
+    }
+  ],
+  "portrait": {
+    "image": "portrait.webp",
+    "startFrame": 236,
+    "text": {
+      "ru": "Играл. Проиграл.",
+      "en": "I played. I lost."
+    }
+  }
+}

@@ -1,0 +1,78 @@
+/* Authored V01 sprite scenes, separate from Tail V05. Manifest-backed, no looping or game state changes. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.ChefAuthoredScenes=api})(typeof globalThis==='undefined'?this:globalThis,function(){
+  'use strict';
+  const ids=Object.freeze(['yarn','vase','overfeed']),fps=24,revision='authored-v01';
+  const jokes={yarn:['Играл. Проиграл.','I played. I lost.'],vase:['Она сама.','It fell by itself.']};
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  const positiveInt=n=>Number.isSafeInteger(n)&&n>0;
+  function requireId(id){if(!ids.includes(id))throw Error('Unknown authored scene');}
+  function localizedText(portrait){
+    const text=portrait?.text;
+    const pair=Array.isArray(text)?text:typeof text==='string'?[text,portrait.enText]:[text?.ru,text?.en];
+    if(pair.length!==2||pair.some(s=>typeof s!=='string'||!s.trim()||s.length>160))throw Error('Authored portrait needs RU and EN text');
+    return Object.freeze(pair.slice());
+  }
+  function createTimeline(id,data){
+    requireId(id);
+    const cell=data?.frameSize?.w,width=data?.size?.w,height=data?.size?.h;
+    if(data?.fps!==fps||![512,640].includes(cell)||data.frameSize.h!==cell||!positiveInt(width)||!positiveInt(height)||width>8192||height>8192||width*height>32000000||width%cell||height%cell||data.loop===true||data.anchor?.x!==.5||Math.abs(data.anchor?.y-.9)>1e-8||!Number.isFinite(data.anchor?.y))throw Error('Authored manifest geometry invalid');
+    if(data.image!==undefined&&data.image!=='atlas.webp')throw Error('Authored atlas filename invalid');
+    const frameKeys=Object.keys(data.frames||{}),frames=Object.create(null),slots=new Set();
+    if(!frameKeys.length||frameKeys.length>80)throw Error('Authored frame count invalid');
+    for(const key of frameKeys){
+      const f=data.frames[key];
+      if(!/^[a-zA-Z0-9_-]{1,48}$/.test(key)||!f||!Number.isSafeInteger(f.x)||!Number.isSafeInteger(f.y)||f.x<0||f.y<0||f.w!==cell||f.h!==cell||f.x%cell||f.y%cell||f.x+cell>width||f.y+cell>height)throw Error('Authored frame outside atlas');
+      const slot=f.x+','+f.y;if(slots.has(slot))throw Error('Authored cells overlap');slots.add(slot);
+      frames[key]=Object.freeze({x:f.x,y:f.y,w:cell,h:cell});
+    }
+    if(!Array.isArray(data.timeline)||!data.timeline.length||data.timeline.length>300)throw Error('Authored timeline invalid');
+    const entries=[];let total=0;
+    for(const entry of data.timeline){
+      if(!Object.hasOwn(frames,entry?.frame)||!positiveInt(entry.ticks)||entry.ticks>300)throw Error('Authored timeline cell invalid');
+      total+=entry.ticks;entries.push({key:entry.frame,end:total});
+    }
+    if(total<240||total>300)throw Error('Authored duration must be 10–12.5 seconds');
+    let portrait=null;
+    if(data.portrait!==undefined&&data.portrait!==null){
+      const p=data.portrait,start=p.startFrame;
+      if(p.image!==undefined&&p.image!=='portrait.webp')throw Error('Authored portrait filename invalid');
+      if(!Number.isSafeInteger(start)||start<total-84||start>total-48)throw Error('Authored portrait timing must be in final 2–3.5 seconds');
+      const text=localizedText(p);
+      if(jokes[id]&&text.some((line,i)=>line!==jokes[id][i]))throw Error('Authored portrait must preserve existing joke');
+      portrait=Object.freeze({text,startFrame:start,startMs:start*1000/fps,durationMs:(total-start)*1000/fps});
+    }
+    const duration=total*1000/fps,reducedDuration=portrait?.durationMs||2000,anchor=Object.freeze({x:data.anchor.x,y:data.anchor.y});
+    function sample(elapsed,reduced=false){
+      const limit=reduced?reducedDuration:duration,time=clamp(Number.isFinite(elapsed)?elapsed:0,0,limit);
+      const tick=reduced?total-1:Math.min(total-1,Math.floor(time*fps/1000+1e-8));
+      const key=entries.find(cell=>tick<cell.end).key;
+      const showPortrait=!!portrait&&(reduced||time>=portrait.startMs);
+      const portraitProgress=showPortrait?clamp((time-(reduced?0:portrait.startMs))/portrait.durationMs,0,1):0;
+      return {key,frame:frames[key],portrait:showPortrait,portraitProgress,tick};
+    }
+    return Object.freeze({sample,anchor,portrait,duration,reducedDuration,totalTicks:total,size:Object.freeze({w:width,h:height})});
+  }
+  function clock(timeline,reduced=false){
+    const limit=reduced?timeline.reducedDuration:timeline.duration;
+    let elapsed=0,previous=null;
+    return(now,paused)=>{
+      if(paused){previous=null;return {elapsed,done:false}}
+      if(previous!==null)elapsed=Math.min(limit,elapsed+clamp(now-previous,0,90));
+      previous=now;
+      return {elapsed,done:elapsed>=limit};
+    };
+  }
+  function loadImage(url){return new Promise((resolve,reject)=>{
+    const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Authored image unavailable'));img.src=url;
+  });}
+  async function load(id,{fetcher=globalThis.fetch,imageLoader=loadImage}={}){
+    requireId(id);const base='assets/images/antics/'+id+'-v01/';
+    const response=await fetcher(base+'atlas.json?v='+revision);
+    if(!response.ok)throw Error('Authored manifest unavailable');
+    const timeline=createTimeline(id,await response.json());
+    const [atlas,portrait]=await Promise.all([imageLoader(base+'atlas.webp?v='+revision),timeline.portrait?imageLoader(base+'portrait.webp?v='+revision):Promise.resolve(null)]);
+    if(atlas.naturalWidth!==timeline.size.w||atlas.naturalHeight!==timeline.size.h||timeline.portrait&&(!portrait?.naturalWidth||!portrait?.naturalHeight||portrait.naturalWidth>4096||portrait.naturalHeight>4096))throw Error('Authored image dimensions mismatch');
+    return {timeline,atlas,portrait};
+  }
+  return {ids,fps,createTimeline,clock,load};
+});

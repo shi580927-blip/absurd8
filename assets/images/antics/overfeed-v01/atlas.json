@@ -1,0 +1,154 @@
+{
+  "name": "KS-overfeed-v01",
+  "fps": 24,
+  "loop": false,
+  "size": {
+    "w": 3840,
+    "h": 1280
+  },
+  "frameSize": {
+    "w": 640,
+    "h": 640
+  },
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9
+  },
+  "image": "atlas.webp",
+  "frames": {
+    "pie0": {
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "pie1": {
+      "x": 640,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "pie2": {
+      "x": 1280,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "pie3": {
+      "x": 1920,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "pie4": {
+      "x": 2560,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "pie5": {
+      "x": 3200,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "extra0": {
+      "x": 0,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "extra1": {
+      "x": 640,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "extra2": {
+      "x": 1280,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "extra3": {
+      "x": 1920,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "extra4": {
+      "x": 2560,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "extra5": {
+      "x": 3200,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    }
+  },
+  "timeline": [
+    {
+      "frame": "pie0",
+      "ticks": 18
+    },
+    {
+      "frame": "pie1",
+      "ticks": 11
+    },
+    {
+      "frame": "pie2",
+      "ticks": 11
+    },
+    {
+      "frame": "pie3",
+      "ticks": 13
+    },
+    {
+      "frame": "pie4",
+      "ticks": 31
+    },
+    {
+      "frame": "pie5",
+      "ticks": 19
+    },
+    {
+      "frame": "extra0",
+      "ticks": 18
+    },
+    {
+      "frame": "extra1",
+      "ticks": 15
+    },
+    {
+      "frame": "extra2",
+      "ticks": 22
+    },
+    {
+      "frame": "extra3",
+      "ticks": 17
+    },
+    {
+      "frame": "extra4",
+      "ticks": 18
+    },
+    {
+      "frame": "extra5",
+      "ticks": 26
+    },
+    {
+      "frame": "extra5",
+      "ticks": 54
+    }
+  ],
+  "portrait": {
+    "image": "portrait.webp",
+    "startFrame": 219,
+    "text": {
+      "ru": "Я же просто попробовал.",
+      "en": "I was just tasting it."
+    }
+  }
+}
