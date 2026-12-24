@@ -887,3 +887,8 @@ h1{margin:2px 0 0;font-size:clamp(1.55rem,5vw,2.15rem);line-height:1;text-shadow
 .small-screen .room-event-prompt{top:calc(-15 * var(--ui-unit));font-size:calc(12 * var(--ui-unit))}
 .small-screen .room-event-progress{font-size:calc(13 * var(--ui-unit))}
 .small-screen .room-event-reward{font-size:calc(18 * var(--ui-unit))}
+
+/* Random portrait side: all portrait families retain their own show animation. */
+.game .cat-thought.growing-portrait.from-left,.game .cat-thought.tail-v05-portrait.from-left,.game .cat-thought.chef-authored-portrait.from-left{left:2%;right:auto}
+.game .cat-thought.growing-portrait.from-right,.game .cat-thought.tail-v05-portrait.from-right,.game .cat-thought.chef-authored-portrait.from-right{right:2%;left:auto}
+html:not(.clean-test):has(#testPanel:not([hidden]):not(.compact)) .game .cat-thought.from-left{left:26%;right:auto;width:min(22%,272px)}

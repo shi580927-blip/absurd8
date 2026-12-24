@@ -38,7 +38,7 @@ assert.match(game,/tail:\{\s+enabled:true,minLevel:7,type:'tail-v05'/);
 assert.match(game,/closing:\['Хвост повержен\. Я великолепен\.',\s*'The tail is vanquished\. I am magnificent\.'\]/);
 assert.match(game,/if\(antic\.type==='tail-v05'&&!cancelled\)\$\('phrase'\)\.textContent=L\(\.\.\.antic\.closing\)/);
 const css=fs.readFileSync(path.join(__dirname,'..','style.css'),'utf8');
-assert.match(game,/cat-thought tail-v05-portrait from-right show/);
+assert.match(game,/cat-thought tail-v05-portrait \$\{chooseThoughtSide\(\)\} show/);
 assert.match(css,/\.game \.cat-thought\.tail-v05-portrait\{right:2%;left:auto;/);
 assert.match(css,/\.game\.chef-tail-v05-portrait-active #phrase\{visibility:hidden\}/);
 console.log('PASS Tail V05 297 ticks, 29 sprites, outrage 52–69, portrait 243–296, pause/resume, reduced motion, locale wiring, no loop.');

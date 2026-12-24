@@ -3,7 +3,7 @@ const game=fs.readFileSync('game.js','utf8'),Tail=require('../chef-tail-v05.js')
 function harness(){
  const names=[],activeSounds=new Set(),soundBank=new Proxy({},{get:(target,key)=>target[key]??{readyState:4}});
  const c={Array,Math,activeSounds,soundBank,state:{sfx:true},gameIsPaused:()=>false,playSound(name,volume){const player={name,volume,paused:false,pause(){this.paused=true},currentTime:1};activeSounds.add(player);names.push(player);return player}};
- vm.createContext(c);const run=code=>vm.runInContext(code,c);run(game.slice(game.indexOf('const chefSceneCueSheet='),game.indexOf('function playChefTailV05(')));
+ vm.createContext(c);vm.runInContext(game.match(/function chooseThoughtSide[^\n]+/)[0],c);const run=code=>vm.runInContext(code,c);run(game.slice(game.indexOf('const chefSceneCueSheet='),game.indexOf('function playChefTailV05(')));
  return {run,c,names,activeSounds,soundBank};
 }
 for(const id of ['tail','yarn','vase','chair','butterfly','overfeed','slippers']){

@@ -14,7 +14,7 @@ function harness({sfx=true,ready=true}={}){
   const source={url:name+'.mp3',readyState:ready?4:0,cloneNode(){return {url:source.url,paused:true,currentTime:0,addEventListener(){},pause(){this.paused=true;this.stopped=now},play(){this.paused=false;this.started=now;this.pose=frames.at(-1);players.push(this);return Promise.resolve()}}}};
   soundBank[name]=source;
  }
- c.soundBank=soundBank;c.window=c;vm.createContext(c);const run=s=>vm.runInContext(s,c);
+ c.soundBank=soundBank;c.window=c;vm.createContext(c);vm.runInContext(game.match(/function chooseThoughtSide[^\n]+/)[0],c);const run=s=>vm.runInContext(s,c);
  for(const [a,b] of [['function playSound(','let lastFeedSound'],['function stopEffects(){','function stopAllSounds(){'],['const chefAntics={','function chefAnticMotion('],['const chefSceneCueSheet=','function playChefTailV05('],['function startChefCareCue(','function chefAuthoredReviewStatus(']])run(game.slice(game.indexOf(a),game.indexOf(b)));
  const step=(ms=20)=>{now+=ms;for(const [id,t] of [...timers])if(t.at<=now&&timers.delete(id))t.fn();for(const [id,f] of [...raf])if(raf.delete(id))f(now);assert(activeSounds.size<=1)};
  return {c,run,step,frames,players,activeSounds,soundBank,ducks:()=>ducks,major:()=>major,pause:v=>paused=v,start:id=>run(`playChefAnticFrames('${id}',chefAntics['${id}'])`),finish(){for(let i=0;i<350&&c.chefAnticRunning;i++)step();assert.equal(c.chefAnticRunning,false);assert.equal(activeSounds.size,0);assert.equal(major,null);assert.equal(get('feed').disabled,false)}};

@@ -29,3 +29,7 @@ const source=fs.readFileSync(path.join(__dirname,'..','game.js'),'utf8');
 assert(source.includes("const animated=reaction!=='hunting'&&paintChefPortrait(reaction,thought)"));
 assert(source.includes("hunting:'assets/images/reactions/reaction-hunting.webp'"));
 assert(fs.existsSync(path.join(__dirname,'..','assets/images/reactions/reaction-hunting.webp')));
+
+const {runInNewContext}=require('node:vm');
+const choose=runInNewContext(source.match(/function chooseThoughtSide[^\n]+/)[0]+';chooseThoughtSide');
+assert.equal(choose(0),'from-left');assert.equal(choose(.499),'from-left');assert.equal(choose(.5),'from-right');assert.equal(choose(1),'from-right');

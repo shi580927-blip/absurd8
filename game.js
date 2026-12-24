@@ -667,7 +667,7 @@ let lastFeedSound=0;
 function playFeedSound(){if(Date.now()-lastFeedSound<3200)return;lastFeedSound=Date.now();playSound('feed',.72)}
 let lastPurr=0;
 function playPurr(force=false){if(!force&&Date.now()-lastPurr<18000)return;lastPurr=Date.now();playSound('cat-purr-15',.82)}
-let thoughtTimer,delayedThoughtTimer,thoughtSide=false,previousThoughtMessage='',thoughtBatchTimer,thoughtBatch={count:0,refused:false},hungerThoughtShown=false;
+let thoughtTimer,delayedThoughtTimer,previousThoughtMessage='',thoughtBatchTimer,thoughtBatch={count:0,refused:false},hungerThoughtShown=false;
 const catReactionImages={happy:'assets/images/reactions/reaction-happy.webp',fussy:'assets/images/reactions/reaction-fussy.webp',stunned:'assets/images/reactions/reaction-stunned.webp',shock:'assets/images/reactions/reaction-shock.webp',pleading:'assets/images/reactions/reaction-pleading.webp',hunting:'assets/images/reactions/reaction-hunting.webp',judging:'assets/images/reactions/reaction-judging.webp',innocent:'assets/images/reactions/reaction-innocent.webp',why:'assets/images/reactions/reaction-why.webp'};
 const catReactionNames={happy:['Довольный Шеф','Satisfied Chef'],fussy:['Привередливый Шеф','Fussy Chef'],stunned:['Ошеломлённый Шеф','Stunned Chef'],shock:['Удивлённый Шеф','Surprised Chef'],pleading:['Голодный Шеф','Hungry Chef'],hunting:['Охотничий взгляд Шефа','Chef on the hunt'],judging:['Осуждающий Шеф','Judging Chef'],innocent:['Невиновный Шеф','Innocent Chef'],why:['Шеф требует объяснений','Chef demands an explanation']};
 catReactionImages.trash='assets/images/reactions/reaction-trash.webp';
@@ -697,11 +697,12 @@ function paintChefPortrait(kind,thought){
   draw(started);
   return true;
 }
+function chooseThoughtSide(random=Math.random()){return random<.5?'from-left':'from-right'}
 function showCatThought(kind,text){
   helperSpeech?.cancel();
   clearTimeout(thoughtTimer);
   if(chefPortraitRaf)cancelAnimationFrame(chefPortraitRaf);
-  chefPortraitRaf=0;thoughtSide=!thoughtSide;
+  chefPortraitRaf=0;const side=chooseThoughtSide();
   const reaction=catReactionImages[kind]?kind:'fussy',thought=$('catThought'),img=$('catThoughtImage'),canvas=$('catReactionPortrait');
   // Hunting is the approved expressive face, not the substitute full-body stalk atlas.
   const animated=reaction!=='hunting'&&paintChefPortrait(reaction,thought);
@@ -710,7 +711,7 @@ function showCatThought(kind,text){
   if(!animated){img.src=catReactionImages[reaction];img.alt=L(...catReactionNames[reaction]);}
   $('catThoughtText').textContent=text;
   $('catThoughtText').hidden=!text;
-  thought.className=`cat-thought ${reaction} ${animated?'growing-portrait':reaction==='hunting'?'from-right':thoughtSide?'from-left':'from-right'}`;
+  thought.className=`cat-thought ${reaction} ${animated?'growing-portrait ':''}${side}`;
   void thought.offsetWidth;thought.classList.add('show');
   thoughtTimer=setTimeout(()=>{thought.classList.remove('show');if(chefPortraitRaf)cancelAnimationFrame(chefPortraitRaf);chefPortraitRaf=0},4000);
 }
@@ -1082,6 +1083,9 @@ function pickRoomEvent(random=Math.random()){
   return roomEvents.find(event=>(value-=event.weight)<0)||roomEvents[roomEvents.length-1]
 }
 function roomEventPosition(active,x,y){
+  // In the closed review, never spawn a clickable toy beneath the expanded debug panel.
+  const reviewPanel=visualReview?$('testPanel'):null;
+  if(reviewPanel&&!reviewPanel.hidden&&!reviewPanel.classList.contains('compact'))x=Math.max(32,x);
   active.x=x;active.y=y;
   const toy=$('roomEvent');toy.style.setProperty('--event-x',`${x}%`);toy.style.setProperty('--event-y',`${y}%`);
 }
@@ -1474,7 +1478,7 @@ function showChefTailV05Portrait(){
   const text=L(...chefAntics.tail.closing);
   $('catThoughtText').textContent=text;$('catThoughtText').hidden=false;
   $('phrase').textContent=text;
-  thought.className='cat-thought tail-v05-portrait from-right show';
+  thought.className=`cat-thought tail-v05-portrait ${chooseThoughtSide()} show`;
   document.querySelector('.game')?.classList.add('chef-tail-v05-portrait-active');
 }
 function hideChefTailV05Portrait(){
@@ -1574,7 +1578,7 @@ function showChefAuthoredPortrait(assets,{opening=false}={}){
   else{if(canvas)canvas.hidden=true;img.src=portrait.src;img.hidden=false;img.alt=L('Шеф','Chef');}
   const text=L(...(opening?assets.timeline.openingPortrait.text:assets.timeline.portrait.text));
   $('catThoughtText').textContent=text;$('catThoughtText').hidden=false;$('phrase').textContent=text;
-  thought.className='cat-thought chef-authored-portrait from-right show'+(opening?' chef-slippers-opening-portrait':'');
+  thought.className=`cat-thought chef-authored-portrait ${chooseThoughtSide()} show`+(opening?' chef-slippers-opening-portrait':'');
   document.querySelector('.game')?.classList.add('chef-authored-portrait-active');
 }
 function hideChefAuthoredPortrait(){
