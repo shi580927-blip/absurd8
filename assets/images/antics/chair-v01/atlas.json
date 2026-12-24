@@ -1,0 +1,410 @@
+{
+  "name": "KS-chair-v01",
+  "fps": 24,
+  "loop": false,
+  "size": {
+    "w": 3840,
+    "h": 3840
+  },
+  "frameSize": {
+    "w": 640,
+    "h": 640
+  },
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9
+  },
+  "image": "atlas.webp",
+  "frames": {
+    "approach": {
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "scratch0_0": {
+      "x": 640,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "scratch0_1": {
+      "x": 1280,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "scratch0_2": {
+      "x": 1920,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "scratch0_3": {
+      "x": 2560,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "scratch1_4": {
+      "x": 3200,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "scratch1_1": {
+      "x": 0,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "scratch1_2": {
+      "x": 640,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "scratch1_3": {
+      "x": 1280,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "scratch1_5": {
+      "x": 1920,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "scratch2_3": {
+      "x": 2560,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "scratch2_1": {
+      "x": 3200,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "scratch2_2": {
+      "x": 0,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "scratch2_5": {
+      "x": 640,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "scratch2_4": {
+      "x": 1280,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "puff0": {
+      "x": 1920,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "puff1": {
+      "x": 2560,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "puff2": {
+      "x": 3200,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "puff3": {
+      "x": 0,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "puff4": {
+      "x": 640,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "puff5": {
+      "x": 1280,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "puff6": {
+      "x": 1920,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "puff7": {
+      "x": 2560,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "puff8": {
+      "x": 3200,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "puff9": {
+      "x": 0,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "puff10": {
+      "x": 640,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "puff11": {
+      "x": 1280,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "groom1": {
+      "x": 1920,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "groom2": {
+      "x": 2560,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "groom3": {
+      "x": 3200,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "groom4": {
+      "x": 0,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "leave0": {
+      "x": 640,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "leave1": {
+      "x": 1280,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "leave2": {
+      "x": 1920,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "leave3": {
+      "x": 2560,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "ruined": {
+      "x": 3200,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    }
+  },
+  "timeline": [
+    {
+      "frame": "approach",
+      "ticks": 14
+    },
+    {
+      "frame": "scratch0_0",
+      "ticks": 15
+    },
+    {
+      "frame": "scratch0_1",
+      "ticks": 6
+    },
+    {
+      "frame": "scratch0_2",
+      "ticks": 6
+    },
+    {
+      "frame": "scratch0_3",
+      "ticks": 8
+    },
+    {
+      "frame": "scratch1_4",
+      "ticks": 6
+    },
+    {
+      "frame": "scratch1_1",
+      "ticks": 5
+    },
+    {
+      "frame": "scratch1_2",
+      "ticks": 5
+    },
+    {
+      "frame": "scratch1_3",
+      "ticks": 7
+    },
+    {
+      "frame": "scratch1_5",
+      "ticks": 5
+    },
+    {
+      "frame": "scratch1_2",
+      "ticks": 5
+    },
+    {
+      "frame": "scratch2_3",
+      "ticks": 4
+    },
+    {
+      "frame": "scratch2_1",
+      "ticks": 4
+    },
+    {
+      "frame": "scratch2_2",
+      "ticks": 4
+    },
+    {
+      "frame": "scratch2_5",
+      "ticks": 4
+    },
+    {
+      "frame": "scratch2_3",
+      "ticks": 4
+    },
+    {
+      "frame": "scratch2_4",
+      "ticks": 4
+    },
+    {
+      "frame": "puff0",
+      "ticks": 3
+    },
+    {
+      "frame": "puff1",
+      "ticks": 3
+    },
+    {
+      "frame": "puff2",
+      "ticks": 3
+    },
+    {
+      "frame": "puff3",
+      "ticks": 3
+    },
+    {
+      "frame": "puff4",
+      "ticks": 3
+    },
+    {
+      "frame": "puff5",
+      "ticks": 3
+    },
+    {
+      "frame": "puff6",
+      "ticks": 3
+    },
+    {
+      "frame": "puff7",
+      "ticks": 3
+    },
+    {
+      "frame": "puff8",
+      "ticks": 3
+    },
+    {
+      "frame": "puff9",
+      "ticks": 3
+    },
+    {
+      "frame": "puff10",
+      "ticks": 3
+    },
+    {
+      "frame": "puff11",
+      "ticks": 3
+    },
+    {
+      "frame": "groom1",
+      "ticks": 12
+    },
+    {
+      "frame": "groom2",
+      "ticks": 8
+    },
+    {
+      "frame": "groom3",
+      "ticks": 8
+    },
+    {
+      "frame": "groom2",
+      "ticks": 7
+    },
+    {
+      "frame": "groom3",
+      "ticks": 7
+    },
+    {
+      "frame": "groom4",
+      "ticks": 18
+    },
+    {
+      "frame": "leave0",
+      "ticks": 7
+    },
+    {
+      "frame": "leave1",
+      "ticks": 7
+    },
+    {
+      "frame": "leave2",
+      "ticks": 7
+    },
+    {
+      "frame": "leave3",
+      "ticks": 7
+    },
+    {
+      "frame": "ruined",
+      "ticks": 11
+    },
+    {
+      "frame": "ruined",
+      "ticks": 54
+    }
+  ],
+  "portrait": {
+    "image": "portrait.webp",
+    "startFrame": 241,
+    "text": {
+      "ru": "Так было задумано дизайнером.",
+      "en": "The designer intended it this way."
+    }
+  }
+}

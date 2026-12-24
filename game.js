@@ -340,7 +340,7 @@ if(chefTailV05)chefTailV05.load().then(assets=>{chefTailV05Assets=assets}).catch
 const chefAuthored=window.ChefAuthoredScenes||null,chefAuthoredAssets=Object.create(null),chefAuthoredLoadState=Object.create(null);
 let chefAuthoredWaitingId=null,chefFurPurr=null;
 // The production fallback remains available; explicit review waits for the authored artwork.
-for(const id of ['yarn','vase','overfeed','fur-rub']){
+for(const id of ['yarn','vase','overfeed','fur-rub','chair']){
   if((id==='overfeed'||id==='fur-rub')&&!visualReview)continue;
   chefAuthoredLoadState[id]=chefAuthored?'loading':'failed';
   if(chefAuthored)chefAuthored.load(id).then(assets=>{chefAuthoredAssets[id]=assets;chefAuthoredLoadState[id]='ready';refreshChefAuthoredReviewStatus(id)}).catch(()=>{chefAuthoredLoadState[id]='failed';refreshChefAuthoredReviewStatus(id)});
@@ -937,7 +937,7 @@ const chefAntics={
   },
   overfeed:{
     enabled:true,minLevel:1,type:'authored-scene',reviewOnly:true,
-    phrase:['Бабушка уверена: Шеф мало ест.','Grandma is sure Chef is not eating enough.'],closing:['Ба, я ещё жую!','Grandma, I’m still chewing!']
+    phrase:['Бабушка: «Котик похудел, котика никто не кормит!»','Grandma: “Kitty has lost weight. Nobody feeds the poor thing!”'],closing:['Бабушка: «Одни косточки остались. Где-то глубоко внутри».','Grandma: “Nothing but skin and bones. Somewhere deep inside.”']
   },
   chair:{
     enabled:true,minLevel:9,type:'prop-scene',duration:window.ChefPropScenes?.duration.chair||4290,
@@ -1345,7 +1345,7 @@ function finishChefAntic(id,cancelled=false,authored=null){
   scheduleChefAntic();
 }
 function chefAuthoredReviewStatus(id,manualReview){
-  if(!(visualReview&&manualReview)||!['yarn','vase','overfeed','fur-rub'].includes(id)||chefAuthoredAssets[id])return '';
+  if(!(visualReview&&manualReview)||!['yarn','vase','overfeed','fur-rub','chair'].includes(id)||chefAuthoredAssets[id])return '';
   return chefAuthoredLoadState[id]==='loading'?L('Новая анимация загружается… Нажми ещё раз после загрузки.','The new animation is loading… Try again once it is ready.'):
     L('Не удалось загрузить новую анимацию. Обнови страницу и попробуй снова.','The new animation could not load. Reload the page and try again.');
 }
