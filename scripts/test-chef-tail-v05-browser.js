@@ -23,7 +23,8 @@ const port=process.env.CHEF_TEST_PORT||18765;
     await frame.waitForFunction(()=>$('chefAnticCanvas').classList.contains('show')&&$('chefAnticCanvas').dataset.tailFrame);
     assert.equal(await frame.evaluate(()=>$('feed').disabled),true);
     assert.equal(await frame.evaluate(()=>runChefAntic('tail',{manualReview:true})),false,'no overlap');
-    if(reducedMotion!=='reduce'){
+    {
+     assert.equal(await frame.evaluate(()=>$('chefAnticCanvas').dataset.tailFrame),'twitch0');
      await frame.waitForFunction(()=>$('chefAnticCanvas').dataset.tailFrame==='outrage',{},{timeout:5000});
      assert.equal(await frame.evaluate(()=>$('catThought').classList.contains('tail-v05-portrait')),false);
      if(run===1){
@@ -42,7 +43,7 @@ const port=process.env.CHEF_TEST_PORT||18765;
     assert.equal(await frame.evaluate(()=>getComputedStyle($('phrase')).visibility),'hidden');
     assert.equal(await frame.evaluate(()=>$('catThoughtImage').src.endsWith('KS-tail-animation-v05-portrait.webp')),true);
     assert.equal(await frame.evaluate(()=>$('chefAnticCanvas').dataset.tailFrame),'catch5');
-    if(reducedMotion!=='reduce') assert(portraitAt-start>=9200,`portrait too early: ${portraitAt-start}`);
+    assert(portraitAt-start>=9200,`portrait too early: ${portraitAt-start}`);
     await frame.waitForFunction(()=>!chefAnticRunning&&!$('feed').disabled&&!$('chefAnticCanvas').classList.contains('show'),{},{timeout:5000});
     const end=Date.now();
     assert(end-portraitAt>=2400,`portrait too short: ${end-portraitAt}`);
@@ -55,6 +56,14 @@ const port=process.env.CHEF_TEST_PORT||18765;
     await frame.locator('#feed').click();
     assert(await frame.evaluate(()=>state.total)>before,'feeding resumed');
     console.log(`${lang} ${viewport.width}×${viewport.height} run ${run}: portrait ${portraitAt-start}ms, shown ${end-portraitAt}ms, total ${end-start}ms, restored/feed PASS`);
+   }
+   if(reducedMotion==='reduce'){
+    // Test the production-style entry point on this same page: no manual bypass.
+    await frame.evaluate(()=>{EventDirector.nextMajorAllowedAt=0});
+    assert.equal(await frame.evaluate(()=>runChefAntic('tail')),true);
+    await frame.waitForFunction(()=>$('chefAnticCanvas').dataset.tailFrame==='catch5'&&$('catThought').classList.contains('tail-v05-portrait'));
+    await frame.waitForFunction(()=>!chefAnticRunning&&!$('feed').disabled,{},{timeout:5000});
+    console.log('automatic reduced motion: final pose immediately, no forced manual animation PASS');
    }
    assert.deepEqual(errors,[]);
    await context.close();

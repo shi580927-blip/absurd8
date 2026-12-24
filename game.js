@@ -1156,10 +1156,12 @@ function hideChefTailV05Portrait(){
   thought.classList.remove('show','tail-v05-portrait');
   thought.style.removeProperty('--tail-v05-opacity');thought.style.removeProperty('--tail-v05-scale');
 }
-function playChefTailV05(){
+function playChefTailV05({manualReview=false}={}){
   const assets=chefTailV05Assets,canvas=$('chefAnticCanvas'),ctx=canvas?.getContext('2d');
   if(!assets||!canvas||!ctx){finishChefAntic('tail',true);return}
-  const reduced=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // Explicit preview is a visual inspection of the full animation, even with reduced-motion OS preference.
+  // Ordinary automatic events still respect the preference (including during an open review session).
+  const reduced=!(visualReview&&manualReview)&&!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const clock=chefTailV05.clock(reduced);
   document.querySelector('.game').classList.add('chef-tail-v05');
   let portraitShown=false;
@@ -1276,7 +1278,7 @@ function runChefAntic(id='fur-rub',{manualReview=false}={}){
   }else if(antic.type==='prop-scene'){
     showChefAnticSequence();playChefPropScene(id);
   }else if(antic.type==='tail-v05'){
-    showChefAnticSequence();playChefTailV05();
+    showChefAnticSequence();playChefTailV05({manualReview});
   }else if(antic.type==='css'){
     $('cat').classList.add('chef-antic-rub');
     playSound('cat-soft',.72);

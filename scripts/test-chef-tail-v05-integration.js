@@ -2,10 +2,10 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const Tail=require('../chef-tail-v05.js'),data=require('../assets/images/antics/tail-v05/KS-tail-animation-v05-atlas.json');
 const game=fs.readFileSync(require('node:path').join(__dirname,'..','game.js'),'utf8');
-function harness(lang='ru',reduced=false){
+function harness(lang='ru',reduced=false,review=true){
  let now=0,id=0,raf=new Map(),paused=false,events=[],genericThoughts=0,portraitShows=0,draws=0,major=null;
  const els=new Map();const get=key=>{if(els.has(key))return els.get(key);let classSet=new Set(),props=new Map();const el={dataset:{},disabled:false,hidden:false,textContent:'',src:'',style:{setProperty:(k,v)=>props.set(k,v),removeProperty:k=>props.delete(k),getPropertyValue:k=>props.get(k)},classList:{add:(...a)=>a.forEach(k=>classSet.add(k)),remove:(...a)=>a.forEach(k=>classSet.delete(k)),contains:k=>classSet.has(k)},setAttribute(){},getBoundingClientRect:()=>key==='cat'?{width:360,height:350,left:400,top:200,bottom:550}:{width:1600,height:700,left:0,top:0,bottom:700},getContext:()=>({setTransform(){},clearRect(){},drawImage(){draws++}})};Object.defineProperty(el,'className',{get:()=>[...classSet].join(' '),set:v=>{classSet=new Set(v.split(/\s+/));if(classSet.has('tail-v05-portrait'))portraitShows++}});els.set(key,el);return el};
- const c={console,Math,window:null,Date:{now:()=>now},document:{querySelector:()=>get('game')},$ :get,matchMedia:()=>({matches:reduced}),devicePixelRatio:1,gameIsPaused:()=>paused,visualReview:true,EventDirector:{canStartMajor:()=>!major&&!paused,begin(m){if(major)return false;major=m;return true},end(m){assert.equal(major,m);major=null}},L:(ru,en)=>lang==='en'?en:ru,
+ const c={console,Math,window:null,Date:{now:()=>now},document:{querySelector:()=>get('game')},$ :get,matchMedia:()=>({matches:reduced}),devicePixelRatio:1,gameIsPaused:()=>paused,visualReview:review,EventDirector:{canStartMajor:()=>!major&&!paused,begin(m){if(major)return false;major=m;return true},end(m){assert.equal(major,m);major=null}},L:(ru,en)=>lang==='en'?en:ru,
    clearTimeout(){},setTimeout(){return 1},requestAnimationFrame:f=>{raf.set(++id,f);return id},cancelAnimationFrame:id=>raf.delete(id),thoughtTimer:null,delayedThoughtTimer:null,thoughtBatchTimer:null,thoughtBatch:{count:0,refused:false},chefPortraitRaf:0,chefAnticRunning:false,lastChefAnticId:'',chefAnticFrameTimer:null,chefAnticRaf:0,chefAnticCurrentFrame:null,chefAnticAtlasReady:true,chefAnticAtlasFailed:false,chefTailV05:Tail,chefTailV05Assets:null,chefTailV05Failed:false,roomEventTimer:null,state:{care:{rest:0,mood:0,total:0}},currentLevel:()=>8,save(){},render(){},scheduleRoomEvent(){},scheduleChefAntic(){},showCatThought(){genericThoughts++},trackEvent:(event,payload)=>events.push({event,...payload}),playSound(){},chefPropSceneReady:()=>true,chefButterflyReady:()=>true};
  c.window=c;vm.createContext(c);
  for(const [a,b] of [['const chefAntics={','function chefAnticMotion('],['function showChefAnticSequence(){','function chefButterflyReady(){'],['function showChefTailV05Portrait(){','function playChefAnticFrames('],['function finishChefAntic(','function pickChefAntic(){']])vm.runInContext(game.slice(game.indexOf(a),game.indexOf(b)),c);
@@ -21,7 +21,18 @@ for(const lang of ['ru','en'])for(const reduced of [false,true]){
   assert.equal(h.get('feed').disabled,true);assert.equal(h.major(),'chef-antic');
   assert.equal(h.run("runChefAntic('tail',{manualReview:true})"),false);
   h.step(0);
-  if(!reduced){for(let i=1;i<=52;i++)h.step();assert.equal(h.get('chefAnticCanvas').dataset.tailFrame,'outrage'); assert.equal(h.portraitShows(),run-1);h.pause(true);h.step(20000);assert.equal(h.get('chefAnticCanvas').dataset.tailFrame,'outrage');h.pause(false);h.step(0);for(let i=53;i<=225;i++)h.step();}
+  assert.equal(h.get('chefAnticCanvas').dataset.tailFrame,'twitch0','explicit review always starts at first pose');
+  // Check all authored intermediate cels and all three spin stretches, not just the final frame.
+  const spinPasses=[];let inSpin=false;
+  for(let i=1;i<=224;i++){
+   h.step(); const expectedFrame=Tail.createTimeline(data).sample(i*1000/24).key,actual=h.get('chefAnticCanvas').dataset.tailFrame;
+   assert.equal(actual,expectedFrame,`manual review tick ${i}`);
+   if(actual.startsWith('spin')&&!inSpin)spinPasses.push(i);inSpin=actual.startsWith('spin');
+   if(i===52){assert.equal(actual,'outrage');assert.equal(h.portraitShows(),run-1);h.pause(true);h.step(20000);assert.equal(h.get('chefAnticCanvas').dataset.tailFrame,'outrage');h.pause(false);h.step(0);}
+   assert.equal(h.portraitShows(),run-1,`no early portrait at ${i}`);
+  }
+  assert.equal(spinPasses.length,3);
+  h.step();
   // Tick boundary floating arithmetic may differ by an ulp; tolerate one draw interval at this crossing.
   if(h.portraitShows()<run)h.step();
   assert.equal(h.portraitShows(),run);assert.equal(h.get('catThought').classList.contains('from-right'),true);assert.equal(h.get('game').classList.contains('chef-tail-v05-portrait-active'),true);assert.equal(h.get('catThoughtText').textContent,expected);assert.equal(h.get('chefAnticCanvas').dataset.tailFrame,'catch5');
@@ -30,6 +41,12 @@ for(const lang of ['ru','en'])for(const reduced of [false,true]){
   assert.equal(h.get('chefAnticCanvas').classList.contains('show'),false);assert.equal(h.get('phrase').textContent,expected);assert.equal(h.generic(),0);
   assert.equal(h.events.filter(x=>x.event==='chef_antic_started').length,run);assert.equal(h.events.filter(x=>x.event==='chef_antic_completed').length,run);assert(h.draws()>0);
  }
+}
+// Automatic reduced-motion must remain static, including inside the review page.
+for(const review of [false,true])for(const manual of [false,...(!review?[true]:[])]){
+ const h=harness('ru',true,review);h.ready();assert.equal(h.run(`runChefAntic('tail',{manualReview:${manual}})`),true);h.step(0);
+ assert.equal(h.get('chefAnticCanvas').dataset.tailFrame,'catch5');assert.equal(h.portraitShows(),1);
+ for(let i=0;i<66;i++)h.step();assert.equal(h.c.chefAnticRunning,false);assert.equal(h.get('feed').disabled,false);
 }
 {const h=harness();h.get('catThought').className='cat-thought happy from-left show';h.get('game').classList.add('chef-tail-v05-portrait-active');h.run('hideChefTailV05Portrait()');assert.equal(h.get('catThought').className,'cat-thought happy from-left show');assert.equal(h.get('game').classList.contains('chef-tail-v05-portrait-active'),false)}
 console.log('PASS Tail V05 actual scene controller: readiness/no lock, run/overlap, outrage+pause, single popup, completion, feed unlocked, immediate replay, RU/EN and reduced motion.');
