@@ -559,6 +559,7 @@ function helperStageIndexFromCount(kind,count){
   return Math.min(index,def.frames.length-1)
 }
 function helperStageIndex(kind,count){
+  if(kind==='grandma'&&chefAnticRunning&&lastChefAnticId==='overfeed')return 2;
   const override=helperStageOverrides[kind];
   if(testMode&&Number.isInteger(override))return Math.max(0,Math.min(helperStageAtlasDefs[kind].frames.length-1,override));
   return helperStageIndexFromCount(kind,count)
@@ -621,6 +622,7 @@ function renderStagedHelper(kind,elementId){
   }
 }
 function stagedHelperVisible(kind){
+  if(kind==='grandma'&&chefAnticRunning&&lastChefAnticId==='overfeed')return true;
   return (testMode&&Number.isInteger(helperStageOverrides[kind]))||(state.helperUntil[kind]||0)>Date.now()
 }
 function stepHelperStageForTest(kind,delta){
@@ -1629,13 +1631,6 @@ function drawChefFurStrands(ctx,w,h,elapsed,duration){
   }
   ctx.restore();
 }
-function drawGrandmaOverfeed(ctx,x,floor,w,h,bodyWidth,elapsed,duration,reduced){
-  const img=$('grandmaOverfeed');if(!img?.complete||!img.naturalWidth||!img.naturalHeight)return false;
-  const gh=Math.min(h*.60,bodyWidth*1.04),gw=gh*img.naturalWidth/img.naturalHeight;
-  const fadeIn=reduced?1:Math.min(1,elapsed/450),fadeOut=reduced?1:Math.min(1,Math.max(0,(duration-elapsed)/400));
-  const gx=Math.max(w*.04,x-bodyWidth*.42-gw*.75)-(1-fadeIn)*gw*.12+(1-fadeOut)*gw*.12;
-  ctx.save();ctx.globalAlpha=fadeIn*fadeOut;ctx.drawImage(img,gx,floor-gh,gw,gh);ctx.restore();return true;
-}
 function playChefAuthoredScene(id,assets,{manualReview=false}={}){
   const canvas=$('chefAnticCanvas'),ctx=canvas?.getContext('2d');
   if(!assets||!canvas||!ctx){finishChefAntic(id,true,assets);return}
@@ -1644,7 +1639,7 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
   if(fur){stopChefFurPurr();chefFurPurr=playSound('cat-purr-15',.72,assets.timeline.duration)||null;}
   document.querySelector('.game').classList.add('chef-authored-scene');canvas.dataset.authoredScene=id;
   if(sad){document.querySelector('.game').classList.add('chef-sad-bowl-active');$('bowl').src=bowlImages[0];}
-  if(id==='overfeed'&&$('grandmaOverfeed')?.naturalWidth)document.querySelector('.game').classList.add('chef-overfeed-active');
+  if(id==='overfeed'){document.querySelector('.game').classList.add('chef-overfeed-active');render(true);}
   let portraitShown=false,openingShown=false;
   const tick=now=>{
     if(!chefAnticRunning)return;
@@ -1660,7 +1655,6 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
     const testPanel=fur&&visualReview?$('testPanel'):null;
     const menuLeft=testPanel&&!testPanel.hidden&&!testPanel.classList.contains('compact')?Math.max(0,Math.min(w*.26,testPanel.getBoundingClientRect().right-rect.left+6||0)):0;
     const x=fur?menuLeft+chefFurTravel(w-menuLeft,dw,time.elapsed,assets.timeline.duration):Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left)),floor=fur?h*.98:Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
-    if(id==='overfeed'&&drawGrandmaOverfeed(ctx,x,floor,w,h,dw,time.elapsed,assets.timeline.duration,reduced))document.querySelector('.game').classList.add('chef-overfeed-active');
     if(slippers){
       const motion=chefAuthored.slippersTravel(shot.tick,w,dw,x,reduced);
       document.querySelector('.game').classList.toggle('chef-slippers-away',!motion.opening);
@@ -1754,7 +1748,7 @@ function finishChefAntic(id,cancelled=false,authored=null){
   }
   if(antic.type==='tail-v05'&&!cancelled)$('phrase').textContent=L(...antic.closing);
   if(authored&&!cancelled)$('phrase').textContent=L(...(authored.timeline.portrait?.text||antic.closing));
-  if(id==='sad-bowl')render(true);
+  if(id==='sad-bowl'||id==='overfeed')render(true);
   if(completeCareSceneWish(id,cancelled))renderChefWish();
   if(visualReview&&$('reviewSceneStatus'))$('reviewSceneStatus').textContent=L('Можно выбрать следующую сценку','Choose the next scene');
   trackEvent(cancelled?'chef_antic_cancelled':'chef_antic_completed',{antic:id});

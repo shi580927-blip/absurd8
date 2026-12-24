@@ -894,7 +894,6 @@ h1{margin:2px 0 0;font-size:clamp(1.55rem,5vw,2.15rem);line-height:1;text-shadow
 html:not(.clean-test):has(#testPanel:not([hidden]):not(.compact)) .game .cat-thought.from-left{left:26%;right:auto;width:min(22%,272px)}
 
 /* Return animation keeps the empty bowl in view, then normal room art resumes. */
-.game.chef-antic-sequence.chef-sad-bowl-active .bowl{opacity:1;z-index:7;pointer-events:none}
-.game.chef-overfeed-active #grandmaHelper{opacity:0!important}
+.game.chef-antic-sequence.chef-sad-bowl-active .bowl{opacity:1;z-index:7!important;pointer-events:none}
 /* Put the bowl beside the sad cat, not underneath its paws. */
-.game.chef-antic-sequence.chef-sad-bowl-active .bowl{transform:translate(calc(var(--layout-x) + 15vw),calc(var(--layout-y) + 1dvh)) scale(calc(var(--layout-scale) * .9))}
+.game.chef-antic-sequence.chef-sad-bowl-active .bowl{transform:translate(calc(var(--layout-x) + 15vw),calc(var(--layout-y) + 6dvh)) scale(calc(var(--layout-scale) * .9))}

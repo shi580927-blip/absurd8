@@ -32,7 +32,7 @@ for(const id of ['yarn','vase','chair','butterfly']){
 for(const review of [false,true]){const h=harness({review,reduce:true});h.ready('overfeed');assert.equal(h.run("availableChefAntics().includes('overfeed')"),false);assert.equal(h.run("runChefAntic('overfeed')"),false);assert.equal(h.run("runChefAntic('overfeed',{manualReview:true})"),review);if(review){h.step(0);assert.equal(h.get('chefAnticCanvas').dataset.authoredFrame,'first');for(let i=0;i<265;i++)h.step();assert.equal(h.c.chefAnticRunning,false);assert.equal(h.c.state.food,50);assert.equal(h.c.state.total,100);assert.equal(h.get('feed').disabled,false)}}
 // Grandma exists only inside this antic, even without a permanent hired helper in test review.
 {
- const h=harness();h.ready('overfeed');Object.assign(h.get('grandmaOverfeed'),{complete:true,naturalWidth:1120,naturalHeight:1404});
+ const h=harness();h.ready('overfeed');
  assert(h.run("runChefAntic('overfeed',{manualReview:true})"));h.step(0);assert(h.get('game').classList.contains('chef-overfeed-active'));
  h.run("finishChefAntic('overfeed',true,chefAuthoredAssets.overfeed)");assert(!h.get('game').classList.contains('chef-overfeed-active'));assert.equal(h.c.state.food,50);
 }
