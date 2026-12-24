@@ -9,7 +9,7 @@ function harness({review=true,test=true,ready=true}={}){
  const c={Math,Date:{now:()=>now},document:{documentElement:el('html'),querySelector:s=>s==='.game'?el('game'):menu?el('shop'):null},$:el,
    gameIsPaused:()=>paused,visualReview:review,testMode:test,adRequestPending:false,state:{zoomiesActiveMs:0,treatUntil:{},food:50,total:100},
    Image:class{constructor(){this.complete=ready;this.naturalWidth=ready?256:0}},zoomiesAudioTracks:[{},{}],zoomiesAudio:null,
-   pauseZoomiesAudio(){},syncZoomiesAudio(){},duckMusic(){},rampMusic(){},clearTimeout(){},delayedThoughtTimer:0,thoughtBatchTimer:0,thoughtTimer:0,showCatThought(){},save(){},L:(ru,en)=>ru,requestAnimationFrame:()=>1};
+   cancelRoomEvent(){},resumeRoomEvent(){},pauseZoomiesAudio(){},syncZoomiesAudio(){},duckMusic(){},rampMusic(){},clearTimeout(){},delayedThoughtTimer:0,thoughtBatchTimer:0,thoughtTimer:0,showCatThought(){},save(){},L:(ru,en)=>ru,requestAnimationFrame:()=>1};
  vm.createContext(c);const run=s=>vm.runInContext(s,c);
  run(code.slice(code.indexOf('const EVENT_DIRECTOR_CONFIG='),code.indexOf('\nlet chefAnticRunning')));
  run(code.match(/const CHEF_ANTIC_DRAW_SCALE=[^;]+;/)[0]);

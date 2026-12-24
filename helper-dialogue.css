@@ -1,0 +1,14 @@
+/* Independent layer for the room helpers: no new navigation or clicks. */
+.game .helper-dialogue{--helper-ink:#522036;--helper-border:#8c4353;--helper-paper:#fff2cf;position:absolute;z-index:1100;box-sizing:border-box;pointer-events:none;max-width:min(28%,420px);width:max-content;padding:12px 17px;border-radius:20px;border:2px solid var(--helper-border);background:var(--helper-paper);color:var(--helper-ink);box-shadow:0 6px 12px #29171275;text-align:left;line-height:1.28;font-family:inherit;font-size:clamp(16px,1.35vw,22px);overflow-wrap:break-word}
+.game .helper-dialogue[data-speaker="chef"]{--helper-ink:#243846;--helper-border:#7795a7;--helper-paper:#e7f2f7}
+.game .helper-dialogue[hidden]{display:none!important}
+.game .helper-dialogue b{display:block;color:var(--helper-ink);font-size:.92em;font-weight:900;margin-bottom:3px}
+.game .helper-dialogue span{display:block;font-weight:600}
+.game .helper-dialogue::after{content:"";position:absolute;width:14px;height:14px;background:var(--helper-paper);transform:rotate(45deg);border-right:2px solid var(--helper-border);border-bottom:2px solid var(--helper-border)}
+.game .helper-dialogue[data-arrow="down"]::after{left:calc(var(--helper-arrow-x) - 7px);bottom:-9px}
+.game .helper-dialogue[data-arrow="left"]::after{left:-9px;top:calc(var(--helper-arrow-y) - 7px);transform:rotate(135deg)}
+.game .helper-dialogue[data-arrow="right"]::after{right:-9px;top:calc(var(--helper-arrow-y) - 7px);transform:rotate(-45deg)}
+.small-screen .game .helper-dialogue{font-size:clamp(17px,calc(13 * var(--ui-unit,1px)),40px);max-width:38%;padding:calc(6 * var(--ui-unit)) calc(8 * var(--ui-unit));border-radius:calc(9 * var(--ui-unit));border-width:calc(1 * var(--ui-unit))}
+.small-screen .game .helper-dialogue b{margin-bottom:calc(2 * var(--ui-unit))}
+.game.menu-open .helper-dialogue,.game.layout-mode .helper-dialogue,.game.zoomies-running .helper-dialogue,.game:has(.room-event.show,.cat-thought.show,.reward-confirm.show,.level-celebration.show) .helper-dialogue,.game-paused .helper-dialogue,[data-major-event] .helper-dialogue{display:none!important}
+.game:has(#grandmaHelper:not(.visible),#grandmaHelper.helper-frame-loading) .helper-dialogue[data-speaker="grandma"],.game:has(#chefHelper:not(.visible),#chefHelper.helper-frame-loading) .helper-dialogue[data-speaker="chef"]{display:none!important}

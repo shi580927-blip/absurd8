@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffb84d">
   <title id="pageTitle">Кот, который слишком хорошо живёт</title>
-  <link rel="stylesheet" href="style.css?v=chef-authored-scenes">
+  <link rel="stylesheet" href="style.css?v=chef-v17">
   <link rel="stylesheet" href="controls.css?v=20260911-01">
   <link rel="stylesheet" href="privileges.css?v=20260911-02">
   <link rel="stylesheet" href="collections.css?v=20260911-10">
   <link rel="stylesheet" href="income-icon.css?v=20260926-17">
   <link rel="stylesheet" href="level-shelf.css?v=20260911-04">
+  <link rel="stylesheet" href="helper-dialogue.css?v=v17">
   <style>html,body,.game{overflow:clip}</style>
 </head>
 <body>
@@ -40,7 +41,7 @@
       </button>
       <canvas id="chefAnticCanvas" class="chef-antic-canvas" width="900" height="700" aria-hidden="true"></canvas>
       <img id="bowl" data-layout-name="Миска" data-layout-mode="offset" class="bowl layout-item" src="assets/images/bowl-empty.png" alt="Пустая миска">
-      <button id="roomEvent" data-layout-name="Случайная игрушка" data-layout-mode="offset" class="room-event layout-item" aria-label="Собрать случайный бонус"></button>
+      <button id="roomEvent" data-layout-name="Случайная игрушка" data-layout-mode="offset" class="room-event layout-item" tabindex="-1" aria-hidden="true" aria-label="Собрать случайный бонус"></button>
       <div class="action-dock">
         <button id="feed" class="feed"><span class="action-icon" aria-hidden="true">🐟</span><span class="action-copy"><b id="feedLabel">ПОКОРМИТЬ</b><small id="perClick">+1 рыбов</small></span></button>
         <span id="adStatus" class="sr-status" aria-live="polite"></span>
@@ -94,12 +95,14 @@
         </div>
         <article class="chef-wish-card">
           <h3 id="chefWishTitle">🐾 Желание Шефа</h3>
+          <button id="wishTab" class="wish-tab" type="button" hidden>Еда / Забота</button>
           <div class="chef-wish-content">
             <img id="chefWishImage" src="assets/images/ui/care/wish-purple-can.png" alt="">
             <div class="chef-wish-copy"><p id="chefWishQuote">«Мурр… Хочется чего-то особенного!»</p><strong id="chefWishName"></strong><p id="chefWishTask"></p><b id="chefWishProgress" aria-live="polite"></b></div>
           </div>
           <div id="chefWishReward" class="chef-wish-reward"><img src="assets/images/ui/care/fish-reward.png" alt=""><b>Награда: +5000 рыбов</b></div>
           <button id="wishFood" class="wish-food" type="button">Показать в разделе «Еда»</button>
+          <button id="wishMockAd" class="wish-tab" type="button" hidden>Тест: имитация рекламы</button>
           <p id="chefWishHint" class="chef-wish-hint">Новое желание появится, когда Шеф его загадает.</p>
         </article>
       </div>
@@ -202,6 +205,7 @@
   <script src="chef-prop-scenes.js?v=8a1c077"></script>
   <script src="chef-tail-v05.js?v=popup-delay"></script>
   <script src="chef-authored-scenes.js?v=authored-v08"></script>
-  <script src="game.js?v=chef-authored-v09"></script>
+  <script src="chef-helper-speech.js?v=v17"></script>
+  <script src="game.js?v=chef-v17"></script>
 </body>
 </html>

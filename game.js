@@ -38,9 +38,10 @@ const achievements=[
   {icon:'🏛️',name:'Миска государственного значения',desc:'Получить поддержку министерства',done:()=>state.counts.ministry>0},
   {icon:'💰',name:'Рыбовый миллионер',desc:'Заработать 1 000 000 рыбов',done:()=>state.total>=1000000},
   {icon:'🌌',name:'Вселенная оформлена на кота',desc:'Достичь 12 уровня',done:()=>currentLevel()>=11},
-  {icon:'😴',name:'Можно и подремать',desc:'Довести Шефа до абсолютной сытости',done:()=>currentLevel()>=13}
+  {icon:'😴',name:'Можно и подремать',desc:'Довести Шефа до абсолютной сытости',done:()=>currentLevel()>=13},
+  {icon:'🧶',iconAsset:'assets/images/ui/reward-yarn-medal-v01.png',toastArt:true,name:'Укротитель клубков',enName:'Yarn Tamer',desc:'Поймать клубок трижды в одном событии',enDesc:'Catch the yarn three times in one event',done:()=>state.roomEventCompleted?.yarn===true}
 ];
-achievements.forEach((achievement,index)=>achievement.iconAsset=`assets/images/ui/reward-gift-${index+1}.png`);
+achievements.forEach((achievement,index)=>{achievement.iconAsset??=`assets/images/ui/reward-gift-${index+1}.png`});
 const outfits=levels.map((level,index)=>({id:`level-${index+1}`,name:level.name,img:level.img,scale:level.scale,filter:level.filter||'',unlock:index}));
 const rooms=[
   'assets/images/rooms/room-stage-1.webp',
@@ -126,6 +127,7 @@ ChefEconomy.normalize(state,Date.now());
 if(forcedTestLevel>=0){state.total=levels[forcedTestLevel].at;state.food=Math.max(state.food,state.total);state.outfit=null}
 const freshCare={hunger:82,mood:78,rest:80,last:Date.now(),nextRequest:Date.now(),request:null,bonusUntil:0};
 state.care={...freshCare,...(state.care||{})};
+let sceneWishView=!!state.care.sceneWish,activeSceneWishToken=null;
 if(state.artVersion!==2){state.outfit=null;state.artVersion=2}
 const $=id=>document.getElementById(id);
 function alignIncomeToPrimaryCounter(){
@@ -161,7 +163,7 @@ const staticTranslations={
 function applyStaticTranslations(){
   Object.entries(staticTranslations).forEach(([id,texts])=>{const element=$(id);if(element)element.textContent=texts[gameLanguage==='en'?1:0]});
   document.title=L('Кот, который слишком хорошо живёт','The Cat Who Lives Too Well');
-  $('openCare').ariaLabel=L('Как поживает Шеф','How Is Chef Doing?');$('openSettings').ariaLabel=L('Настройки','Settings');$('cat').ariaLabel=L('Покормить кота','Feed the cat');$('roomEvent').ariaLabel=L('Собрать случайный бонус','Collect a random bonus');$('rewardedAd').ariaLabel=L('Показать предложение или посмотреть рекламу','Show offer or watch ad');
+  $('openCare').ariaLabel=L('Как поживает Шеф','How Is Chef Doing?');$('openSettings').ariaLabel=L('Настройки','Settings');$('cat').ariaLabel=L('Покормить кота','Feed the cat');$('roomEvent').ariaLabel=L('Собрать случайный бонус','Collect a random bonus');renderRoomEventProgress();$('rewardedAd').ariaLabel=L('Показать предложение или посмотреть рекламу','Show offer or watch ad');
   document.querySelectorAll('.close').forEach(button=>button.ariaLabel=L('Закрыть','Close'));
   $('catBody').alt=L('Рыжий кот Шеф','Chef, the orange cat');$('bowl').alt=L('Пустая миска','Empty bowl');
   const english=gameLanguage==='en';$('introTitleImage').hidden=english;$('introTitleEnglish').hidden=!english;$('certificateDecor').src=english?'assets/images/certificate-en.png?v=20260906-1':'assets/images/certificate.png?v=20260831-2';if($('introSplash'))$('introSplash').ariaLabel=L('Кот, который слишком хорошо живёт','The Cat Who Lives Too Well');
@@ -175,6 +177,70 @@ function applyGameLanguage(language){
   if(typeof render==='function'){render(!!document.querySelector('.shop.open'));renderSettings()}
 }
 const format=n=>Math.floor(n).toLocaleString(NUMBER_LOCALES[gameLanguage]||NUMBER_LOCALES.ru);
+const CARE_SCENE_WISHES={
+  'fur-rub':{level:1,key:'mood',points:12,image:'mood-yarn.png',title:['Шеф соскучился по нежности','Chef misses affection'],action:['Погладить Шефа','Pet Chef']},
+  butterfly:{level:4,key:'mood',points:12,image:'mood-yarn.png',title:['Шеф желает развлечений','Chef wants entertainment'],action:['Поиграть с бабочкой','Play with the butterfly']},
+  yarn:{level:5,key:'mood',points:12,image:'mood-yarn.png',title:['Шеф задумал игру с клубком','Chef wants to play with yarn'],action:['Подать клубок','Bring the yarn']},
+  overfeed:{level:1,grandma:true,key:'hunger',points:12,image:'satiety-bowl.png',title:['Шеф желает бабушкин пир','Chef wants Grandma’s feast'],action:['Позвать бабушку','Call Grandma']}
+};
+const CARE_SCENE_INTERVAL=30*60*1000;
+const careWishDef=id=>Object.hasOwn(CARE_SCENE_WISHES,id)?CARE_SCENE_WISHES[id]:null;
+function careSceneUnlocked(id,allowMock=false){
+  const def=careWishDef(id);return !!def&&(!def.grandma||state.counts?.grandma>0)&&
+    (currentLevel()+1>=def.level||(allowMock&&testMode&&state.care.sceneWish?.mockLevelPass===true));
+}
+function offerCareSceneWish(now=Date.now(),returning=false){
+  const c=state.care;
+  if(c.sceneWish&&careWishDef(c.sceneWish.scene))return false;
+  if(!returning&&!Number.isFinite(c.nextSceneWishAt)){c.nextSceneWishAt=now+2*60000;return false}
+  if(Number.isFinite(c.nextSceneWishAt)&&now<c.nextSceneWishAt)return false;
+  const eligible=Object.keys(CARE_SCENE_WISHES).filter(id=>careSceneUnlocked(id));
+  let id='fur-rub';
+  if(c.hunger<55&&eligible.includes('overfeed'))id='overfeed';
+  else if(!returning){const toys=eligible.filter(x=>x!=='overfeed'&&x!==c.lastSceneWish?.scene);if(toys.length)id=toys[Math.floor(Math.random()*toys.length)]}
+  c.sceneWish={id:`${now}:${id}`,scene:id,createdAt:now};
+  sceneWishView=true;
+  return true;
+}
+function startCareSceneWish(){
+  const wish=state.care.sceneWish,def=wish&&careWishDef(wish.scene);
+  if(!economyReady||!def||!wish.id||!careSceneUnlocked(wish.scene,true)||!chefAuthoredAssets[wish.scene]||chefAnticRunning)return false;
+  showPanel(null);if(!runChefAntic(wish.scene,{manualReview:visualReview})){$('phrase').textContent=L('Шеф пока занят. Попробуй чуть позже.','Chef is busy for now. Try again shortly.');return false}
+  if(!chefAnticRunning)return false;
+  activeSceneWishToken={id:wish.id,scene:wish.scene};return true;
+}
+function completeCareSceneWish(id,cancelled){
+  const token=activeSceneWishToken;activeSceneWishToken=null;
+  const c=state.care,wish=c.sceneWish,def=careWishDef(id);
+  if(cancelled||!token||!wish||!wish.id||!def||token.id!==wish.id||token.scene!==id||wish.scene!==id)return false;
+  const before=c[def.key];c[def.key]=Math.min(100,before+def.points);
+  c.lastSceneWish={id:wish.id,scene:id,gain:Math.round(c[def.key]-before),at:Date.now()};
+  c.sceneWish=null;c.nextSceneWishAt=Date.now()+CARE_SCENE_INTERVAL;
+  save();return true;
+}
+function renderCareSceneWish(opened,markSeen){
+  const c=state.care,wish=c.sceneWish||c.lastSceneWish,def=wish&&careWishDef(wish.scene),tab=$('wishTab'),mock=$('wishMockAd');
+  tab.hidden=!def;tab.textContent=sceneWishView?L('Показать желание по еде','Show food wish'):L('Показать желание заботы','Show care wish');
+  mock.hidden=true;$('wishFood').disabled=false;
+  $('chefWishReward').querySelector('img').hidden=false;
+  if(!def){sceneWishView=false;return}
+  if(!sceneWishView)return;
+  const completed=!c.sceneWish,unlocked=careSceneUnlocked(wish.scene,true),ready=!!chefAuthoredAssets[wish.scene],canMock=testMode&&!completed&&!unlocked&&!def.grandma,cooling=!visualReview&&Date.now()<EventDirector.nextMajorAllowedAt;
+  if(opened||markSeen)c.seenSceneWishId=wish.id;
+  $('chefWishTitle').textContent=L('🐾 Желание заботы','🐾 Care Wish');
+  $('chefWishImage').src='assets/images/ui/care/'+def.image;$('chefWishImage').alt=L(...def.title);
+  $('chefWishQuote').textContent=L('«Минутка внимания для Шефа!»','“A minute of attention for Chef!”');
+  $('chefWishName').textContent=L(...def.title);
+  $('chefWishTask').textContent=L('Бесплатно: досмотри сценку до конца.','Free: watch the scene to the end.');
+  $('chefWishProgress').textContent=completed?L('Выполнено · 1/1','Completed · 1/1'):L('Прогресс: 0/1','Progress: 0/1');
+  $('chefWishProgress').classList.toggle('completed',completed);
+  $('chefWishReward').hidden=false;$('chefWishReward').querySelector('img').hidden=true;
+  const stat=def.key==='mood'?L('настроение','mood'):L('сытость','fullness');
+  $('chefWishReward').querySelector('b').textContent=completed?L(`Получено: ${stat} +${wish.gain}`,`Received: ${stat} +${wish.gain}`):L(`Награда: ${stat} до +${def.points}`,`Reward: ${stat} up to +${def.points}`);
+  $('wishFood').hidden=completed;$('wishFood').disabled=!unlocked||!ready||chefAnticRunning||cooling;$('wishFood').textContent=L(...def.action);
+  mock.hidden=!canMock;mock.textContent=L('Тест: имитация рекламы','Test: mock ad');
+  $('chefWishHint').textContent=completed?L('Новое желание появится позже.','A new wish will appear later.'):!unlocked?(def.grandma?L('Сначала пригласи бабушку.','Hire Grandma first.'):L(`Бесплатно с уровня ${def.level}.`,`Free from level ${def.level}.`)):!ready?(chefAuthoredLoadState[wish.scene]==='failed'?L('Не удалось загрузить сценку. Обнови страницу.','The scene could not load. Reload the page.'):L('Сценка загружается…','Scene loading…')):cooling?L('Шеф немного отдыхает.','Chef is taking a short break.'):L('Ни рыбов, ни рекламы не требуется.','No fish or ads required.');
+}
 const WISH_REWARD=5000;
 function rememberCompletedWish(){if(!state.treatWish)return;if(!state.treatWish.rewarded){state.food+=WISH_REWARD;state.total+=WISH_REWARD;state.treatWish.rewarded=true}state.lastCompletedTreatWish={...state.treatWish,completed:true}}
 function renderChefWish(markSeen=false){
@@ -185,8 +251,8 @@ function renderChefWish(markSeen=false){
   if(valid&&!wish.id)wish.id=wish.until;
   const signature=valid?`${wish.index}:${wish.id}:${completed?'done':'new'}`:'';
   const opened=$('care').classList.contains('open');
-  if(markSeen||opened)state.seenTreatWish=signature;
-  $('openCare').classList.toggle('has-request',!!signature&&state.seenTreatWish!==signature);
+  if((markSeen||opened)&&!sceneWishView)state.seenTreatWish=signature;
+  $('openCare').classList.toggle('has-request',(!!signature&&state.seenTreatWish!==signature)||(!!state.care.sceneWish&&state.care.seenSceneWishId!==state.care.sceneWish.id));
   $('chefWishTitle').textContent=L('🐾 Желание Шефа','🐾 Chef’s Wish');
   $('wishFood').textContent=L('Показать в разделе «Еда»','Show in Food');
   $('wishFood').hidden=!valid||completed;
@@ -200,6 +266,7 @@ function renderChefWish(markSeen=false){
   $('chefWishReward').hidden=!valid;
   $('chefWishReward').querySelector('b').textContent=completed?L(`Награда: +${format(WISH_REWARD)} рыбов получена`,`Reward: +${format(WISH_REWARD)} fish received`):L(`Награда: +${format(WISH_REWARD)} рыбов`,`Reward: +${format(WISH_REWARD)} fish`);
   $('chefWishHint').textContent=valid&&!completed?L('Нажмите кнопку — нужное блюдо будет подсвечено в каталоге.','Tap the button to highlight the dish in the catalog.'):L('Новое желание появится, когда Шеф его загадает.','A new wish will appear when Chef makes one.');
+  renderCareSceneWish(opened,markSeen);
 }
 function compactNumber(n){
   const value=Math.max(0,Math.floor(Number(n)||0));
@@ -317,15 +384,18 @@ const needsLandscape=()=>matchMedia('(orientation:portrait) and (max-width:899px
 let masterOrientationPaused=false,windowBlurred=false;
 addEventListener('message',event=>{if(event.source!==parent||event.origin!==location.origin||event.data?.type!=='master-orientation')return;masterOrientationPaused=!!event.data.paused;const scale=Number(event.data.scale);if(Number.isFinite(scale)&&scale>0){document.documentElement.style.setProperty('--ui-unit',`${1/scale}px`);document.documentElement.classList.toggle('small-screen',scale<.75)}syncOrientation()});
 function gameIsPaused(){return adPlaying||platformPaused||masterOrientationPaused||windowBlurred||!brandIntroFinished||document.visibilityState==='hidden'||needsLandscape()}
+let helperSpeech=null;
 const EVENT_DIRECTOR_CONFIG={anticCooldownMinMs:45000,anticCooldownMaxMs:60000,zoomiesCooldownMs:90000};
 const EventDirector={
   major:null,until:0,activeEvent:null,lastMajorEvent:null,nextMajorAllowedAt:0,lastZoomiesAt:0,lastAnticAt:0,
   begin(name,duration=0){
     this.cleanup();
     if(this.major&&this.major!==name)return false;
+    this.helperSpeech?.cancel();
     this.major=this.activeEvent=name;
     this.until=duration>0?Date.now()+duration:0;
     document.documentElement.dataset.majorEvent=name;
+    cancelRoomEvent();
     return true;
   },
   end(name){
@@ -339,6 +409,7 @@ const EventDirector={
     }
     this.major=this.activeEvent=null;this.until=0;
     delete document.documentElement.dataset.majorEvent;
+    resumeRoomEvent();
   },
   cleanup(){
     // Animated scenes own completion. A suspended frame must not release their lock.
@@ -527,7 +598,7 @@ function syncPausedTimers(){
     const shift=(object,key)=>{if(object&&Number.isFinite(object[key])&&object[key]>timerCheckpoint)object[key]+=elapsed};
     for(const map of [state.helperUntil,state.treatUntil])Object.keys(map||{}).forEach(key=>shift(map,key));
     shift(state,'adBonusUntil');shift(state,'nextTreatWish');shift(state.treatWish,'until');
-    shift(state.care,'bonusUntil');shift(state.care,'nextRequest');
+    shift(state.care,'bonusUntil');shift(state.care,'nextRequest');shift(state.care,'nextSceneWishAt');
     if(state.care)state.care.last+=elapsed;
   }
   timerCheckpoint=now;
@@ -581,6 +652,7 @@ function paintChefPortrait(kind,thought){
   return true;
 }
 function showCatThought(kind,text){
+  helperSpeech?.cancel();
   clearTimeout(thoughtTimer);
   if(chefPortraitRaf)cancelAnimationFrame(chefPortraitRaf);
   chefPortraitRaf=0;thoughtSide=!thoughtSide;
@@ -611,11 +683,11 @@ function initCatThoughts(){const preload=()=>{Object.values(catReactionImages).f
 function stopEffects(){pauseZoomiesAudio();activeSounds.forEach(audio=>{audio.pause();audio.currentTime=0});activeSounds.clear()}
 function stopAllSounds(){backgroundMusic.pause();stopEffects()}
 function trackEvent(name,params={}){try{window.dataLayer?.push({event:name,...params});if(window.YM_COUNTER_ID&&typeof window.ym==='function')window.ym(window.YM_COUNTER_ID,'reachGoal',name,params)}catch(error){}}
-function startGameplay(){syncPausedTimers();if(gameplayActive||gameIsPaused())return;gameplayActive=true;ysdk?.features?.GameplayAPI?.start?.()}
-function stopGameplay(){syncPausedTimers();if(!gameplayActive)return;gameplayActive=false;ysdk?.features?.GameplayAPI?.stop?.()}
+function startGameplay(){syncPausedTimers();if(gameIsPaused())return;deliverCareReturnNotice();resumeRoomEvent();if(gameplayActive)return;gameplayActive=true;ysdk?.features?.GameplayAPI?.start?.()}
+function stopGameplay(){helperSpeech?.cancel();syncPausedTimers();cancelRoomEvent();if(!gameplayActive)return;gameplayActive=false;ysdk?.features?.GameplayAPI?.stop?.()}
 function announceGameReady(){if(!brandIntroFinished||loadingReady||!ysdk)return;ysdk.features?.LoadingAPI?.ready?.();loadingReady=true;startGameplay()}
 function finishIntroWhenReady(){if(introFinishStarted||!introMinElapsed||!initialDataReady)return;finishEconomyLoading();introFinishStarted=true;const splash=$('introSplash');splash?.classList.add('hide');setTimeout(()=>{splash?.remove();brandIntroFinished=true;announceGameReady();startGameplay();trackEvent('game_start',{level:currentLevel()+1,test_mode:testMode})},900)}
-function handlePlatformPause(){platformPaused=true;stopGameplay();stopAllSounds();clearTimeout(roomEventTimer);$('roomEvent').classList.remove('show')}
+function handlePlatformPause(){platformPaused=true;stopGameplay();stopAllSounds()}
 function handlePlatformResume(){platformPaused=false;startGameplay();ensureMusic();scheduleRoomEvent()}
 function normalizeCloudState(){
   upgrades.forEach(u=>state.counts[u.id]??=0);
@@ -648,8 +720,8 @@ async function initCloudSave(){
     const cloudState=cloudData?.[CLOUD_SAVE_KEY];
     if(!economyReady&&cloudState&&typeof cloudState==='object'&&(!hasValidLocalSave||(cloudState.last||0)>(state.last||0))){
       // Economy defaults come from this snapshot, never from a rejected local save.
-      state={...state,...cloudState,offlineReserve:cloudState.offlineReserve??0,lastSeen:cloudState.lastSeen??cloudState.last,economyVersion:cloudState.economyVersion??0,milestones:cloudState.milestones??{},milestonePending:cloudState.milestonePending??[],activePlaySeconds:cloudState.activePlaySeconds??0,levelActiveSeconds:cloudState.levelActiveSeconds??{},levelCompletions:cloudState.levelCompletions??[]};
-      normalizeCloudState();
+      state={...state,...cloudState,care:cloudState.care??null,offlineReserve:cloudState.offlineReserve??0,lastSeen:cloudState.lastSeen??cloudState.last,economyVersion:cloudState.economyVersion??0,milestones:cloudState.milestones??{},milestonePending:cloudState.milestonePending??[],activePlaySeconds:cloudState.activePlaySeconds??0,levelActiveSeconds:cloudState.levelActiveSeconds??{},levelCompletions:cloudState.levelCompletions??[]};
+      normalizeCloudState();sceneWishView=!!state.care.sceneWish;
       localStorage.setItem(saveKey,JSON.stringify(state));
       renderedLevel=currentLevel();
       updateCare();
@@ -668,7 +740,45 @@ const careRequests={
   mood:{icon:'🪶',title:'Шеф желает развлечений',enTitle:'Chef Requires Entertainment',text:'Перо уже уведомлено о неизбежном поражении.',enText:'The feather has been notified of its inevitable defeat.',action:'Поиграть с пером',enAction:'Play with the feather'},
   rest:{icon:'💤',title:'Шеф устал руководить',enTitle:'Chef Is Tired of Managing',text:'Нужно обеспечить тишину государственного значения.',enText:'Provide silence of national importance.',action:'Уложить Шефа',enAction:'Put Chef to bed'}
 };
-function updateCare(){const now=Date.now(),hours=Math.min(24,Math.max(0,now-state.care.last)/3600000);state.care.hunger=Math.max(18,state.care.hunger-hours*3);state.care.mood=Math.max(18,state.care.mood-hours*2);state.care.rest=Math.max(18,state.care.rest-hours*2.5);state.care.last=now;if(state.care.hunger<=35&&!hungerThoughtShown){hungerThoughtShown=true;showCatThoughtDelayed('pleading',L('Я ослаб настолько, что едва могу требовать ужин.','I am so weak I can barely demand dinner.'))}else if(state.care.hunger>55)hungerThoughtShown=false;if(!state.care.request&&now>=state.care.nextRequest){if(!state.treatWish&&state.care.hunger<35)state.care.request='hunger';else if(!state.treatWish&&state.care.mood<45&&state.care.rest>=35)state.care.request='mood'}}
+// V17 return care is independent of the fish reserve. The selected save is settled once before play.
+const CARE_RETURN_MIN_MS=8*3600000,CARE_RETURN_MAX_HOURS=8;
+const careRates={hunger:3,mood:2,rest:2.5};
+function decayCare(now,maxHours){
+  const c=state.care,last=Number.isFinite(c.last)&&c.last>0&&c.last<=now?c.last:now;
+  const hours=Math.min(maxHours,(now-last)/3600000);
+  for(const [key,rate] of Object.entries(careRates)){
+    const value=Number.isFinite(c[key])?Math.min(100,Math.max(18,c[key])):freshCare[key];
+    c[key]=Math.max(18,value-hours*rate);
+  }
+  c.last=now;
+}
+function settleCareReturn(now=Date.now()){
+  const c=state.care,lastSeen=state.lastSeen;
+  const longAbsence=Number.isFinite(lastSeen)&&lastSeen>0&&lastSeen<=now-CARE_RETURN_MIN_MS;
+  // Do not reapply after a saved settlement (or a failed clock/return).
+  const already=Number.isFinite(c.returnSettledAt)&&c.returnSettledAt>lastSeen;
+  decayCare(now,CARE_RETURN_MAX_HOURS);
+  if(!longAbsence||already)return null;
+  const key=Object.keys(careRates).sort((a,b)=>c[a]-c[b])[0];
+  c.returnSettledAt=now;
+  c.returnNotice={key,at:now};
+  offerCareSceneWish(now,true);
+  return c.returnNotice;
+}
+function deliverCareReturnNotice(){
+  const notice=state.care.returnNotice;
+  if(!economyReady||!brandIntroFinished||gameIsPaused()||!notice||!EventDirector.canRunIdle())return false;
+  delete state.care.returnNotice;save();
+  const lines={
+    hunger:['Давно не виделись. Шеф ждёт кормления и внимания.','Long time no see. Chef is waiting for food and attention.'],
+    mood:['Шеф соскучился. Погладь его, если найдётся минутка.','Chef missed you. Give him some affection if you have a minute.'],
+    rest:['Шеф устал. Давай немного отдохнём вместе.','Chef is tired. Let’s rest together for a while.']
+  };
+  if(state.care.hunger<=35)hungerThoughtShown=true;
+  showCatThought(notice.key==='hunger'?'pleading':'happy',L(...(lines[notice.key]||lines.mood)));
+  return true;
+}
+function updateCare(){if(!economyReady)return;const now=Date.now();decayCare(now,24);offerCareSceneWish(now);if(state.care.hunger<=35&&!hungerThoughtShown&&!state.care.returnNotice){hungerThoughtShown=true;showCatThoughtDelayed('pleading',L('Я ослаб настолько, что едва могу требовать ужин.','I am so weak I can barely demand dinner.'))}else if(state.care.hunger>55)hungerThoughtShown=false;if(!state.care.request&&now>=state.care.nextRequest){if(!state.treatWish&&state.care.hunger<35)state.care.request='hunger';else if(!state.treatWish&&state.care.mood<45&&state.care.rest>=35)state.care.request='mood'}}
 function updateTreatWish(){const now=Date.now();if(state.treatWish&&(isTreatUnlocked(state.treatWish.index)||now>=state.treatWish.until)){if(isTreatUnlocked(state.treatWish.index))rememberCompletedWish();state.treatWish=null;state.nextTreatWish=now+(5+Math.random()*3)*60000}if(!state.care.request&&!state.treatWish&&now>=state.nextTreatWish){const locked=carpetFood.map((_,index)=>index).filter(index=>index<9&&!isTreatUnlocked(index));if(locked.length){const index=locked[Math.floor(Math.random()*locked.length)],name=itemName(carpetFood[index]);state.treatWish={index,until:now+2*60000};state.nextTreatWish=now+(6+Math.random()*4)*60000;$('phrase').textContent=L(`Шеф требует «${name}». Уровень ждать он, разумеется, не намерен.`,`Chef demands “${name}”. Waiting for the required level is beneath him.`);save()}}}
 function adButton(title,subtitle){return `<span class="action-copy"><b>${title}</b><small>${subtitle}</small></span>`}
 function renderAd(){const cooldown=Math.max(0,AD_WATCH_COOLDOWN-(Date.now()-lastAdWatch)),boost=Math.max(0,state.adBonusUntil-Date.now()),button=$('rewardedAd');const clock=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};button.classList.toggle('active',boost>0);button.disabled=adRequestPending;const markup=adButton(boost>0?'×3 · '+clock(boost):'🎬 ×3',adRequestPending?L('Загрузка…','Loading…'):cooldown>0?L('Реклама через ','Next ad in ')+clock(cooldown):L('За рекламу','Watch ad'));if(button.innerHTML!==markup)button.innerHTML=markup;button.ariaLabel=L('Ускорение за рекламу','Boost with an ad')}
@@ -726,7 +836,7 @@ function renderCare(updateTreats=false){updateCare();['hunger','mood','rest'].fo
 function currentLevel(){let i=0;levels.forEach((l,n)=>{if(state.total>=l.at)i=n});return i}
 const achievementQueue=[];
 let achievementShowing=false,achievementDelayTimer;
-function showNextAchievement(){if(achievementShowing||!achievementQueue.length)return;if($('levelCelebration').classList.contains('show')){if(!achievementDelayTimer)achievementDelayTimer=setTimeout(()=>{achievementDelayTimer=null;showNextAchievement()},2850);return}achievementShowing=true;const award=achievementQueue.shift();$('achievementToastIcon').textContent=award.icon;$('achievementToastTitle').textContent=itemName(award);$('achievementToastText').textContent=itemDesc(award);$('achievementToast').classList.add('show');setTimeout(()=>playSound('reward',.62),350);setTimeout(()=>{$('achievementToast').classList.remove('show');setTimeout(()=>{achievementShowing=false;showNextAchievement()},350)},3600)}
+function showNextAchievement(){if(achievementShowing||!achievementQueue.length)return;if($('levelCelebration').classList.contains('show')){if(!achievementDelayTimer)achievementDelayTimer=setTimeout(()=>{achievementDelayTimer=null;showNextAchievement()},2850);return}achievementShowing=true;const award=achievementQueue.shift();const toastIcon=$('achievementToastIcon');toastIcon.textContent=award.icon;if(award.toastArt&&award.iconAsset){const graphic=document.createElement('img');graphic.src=award.iconAsset;graphic.alt='';graphic.className='award-toast-art';toastIcon.textContent='';toastIcon.append(graphic)}$('achievementToastTitle').textContent=itemName(award);$('achievementToastText').textContent=itemDesc(award);$('achievementToast').classList.add('show');setTimeout(()=>playSound('reward',.62),350);setTimeout(()=>{$('achievementToast').classList.remove('show');setTimeout(()=>{achievementShowing=false;showNextAchievement()},350)},3600)}
 function checkAchievements(){achievements.forEach(award=>{if(award.done()&&!state.earnedAchievements.includes(award.name)){state.earnedAchievements.push(award.name);achievementQueue.push(award);trackEvent('achievement_unlocked',{achievement:award.name})}});if(achievementQueue.length){save();showNextAchievement()}}
 let levelCelebrationTimer;
 function showLevelCelebration(levelIndex){clearTimeout(levelCelebrationTimer);if(gameIsPaused()||adRequestPending||EventDirector.busy()){levelCelebrationTimer=setTimeout(()=>showLevelCelebration(levelIndex),250);return}stopGameplay();if(!EventDirector.begin('level',3000))return;$('levelCelebrationTitle').textContent=`${levelIndex+1} · ${itemName(levels[levelIndex])}`;$('levelCelebration').classList.remove('show');void $('levelCelebration').offsetWidth;$('levelCelebration').classList.add('show');levelCelebrationTimer=setTimeout(()=>{$('levelCelebration').classList.remove('show');EventDirector.end('level');if(!document.querySelector('.shop.open'))startGameplay()},2700)}
@@ -803,7 +913,9 @@ $('closeWardrobe').addEventListener('click',()=>showPanel(null,'openFeed'));
 $('openAwards').addEventListener('click',()=>showPanel('awards','openAwards'));
 $('closeAwards').addEventListener('click',()=>showPanel(null,'openFeed'));
 $('openCare').addEventListener('click',()=>{showPanel('care');renderChefWish(true);save()});
-$('wishFood').addEventListener('click',()=>{const index=state.treatWish?.index;showPanel('foodShop','openFeed');if(Number.isInteger(index))requestAnimationFrame(()=>requestAnimationFrame(()=>focusWishedFood(index)))});
+$('wishTab').addEventListener('click',()=>{sceneWishView=!sceneWishView;renderChefWish(true);save()});
+$('wishMockAd').addEventListener('click',()=>{const wish=state.care.sceneWish,def=wish&&careWishDef(wish.scene);if(!testMode||!def||def.grandma||careSceneUnlocked(wish.scene,true))return;wish.mockLevelPass=true;save();renderChefWish(true)});
+$('wishFood').addEventListener('click',()=>{if(sceneWishView&&(state.care.sceneWish||state.care.lastSceneWish)){if(!startCareSceneWish())$('chefWishHint').textContent=L('Шеф пока занят. Попробуй чуть позже.','Chef is busy for now. Try again shortly.');return}const index=state.treatWish?.index;showPanel('foodShop','openFeed');if(Number.isInteger(index))requestAnimationFrame(()=>requestAnimationFrame(()=>focusWishedFood(index)))});
 $('closeCare').addEventListener('click',()=>showPanel(null,'openFeed'));
 function renderSettings(){const music=$('toggleMusic'),effects=$('toggleEffects');music.classList.toggle('enabled',state.music);effects.classList.toggle('enabled',state.sfx);music.querySelector('strong').textContent=state.music?L('ВКЛ','ON'):L('ВЫКЛ','OFF');effects.querySelector('strong').textContent=state.sfx?L('ВКЛ','ON'):L('ВЫКЛ','OFF')}
 $('openSettings').addEventListener('click',()=>{showPanel('settings');renderSettings()});
@@ -907,19 +1019,112 @@ $('rewardedAd').addEventListener('click',openBoostOffer);
 
 $('outfits').addEventListener('click',e=>{const card=e.target.closest('.outfit-card');if(!card)return;const outfit=outfits.find(o=>o.id===card.dataset.outfit);if(currentLevel()<outfit.unlock){$('phrase').textContent=L('Шеф ещё не заслужил этот наряд. Хотя он с этим не согласен.','Chef has not earned this outfit yet. He strongly disagrees.');return}state.outfit=outfit.id;$('phrase').textContent=L(`Шеф выбрал: «${itemName(outfit)}». Публика может аплодировать.`,`Chef chose “${itemName(outfit)}”. The audience may applaud.`);save();render(true)});
 $('upgrades').addEventListener('click',e=>{const b=e.target.closest('.upgrade');if(!b)return;const u=upgrades.find(x=>x.id===b.dataset.id),p=price(u);if(state.food>=p){state.food-=p;state.counts[u.id]++;playSound('buy',.7);if(['grandma','chef','delivery','mouse','laser'].includes(u.id))state.helperUntil[u.id]=Math.max(Date.now(),state.helperUntil[u.id]||0)+5*60*1000;if(u.id==='box')state.helperUntil.box=Math.max(Date.now(),state.helperUntil.box||0)+10*60*1000;if(u.id==='ministry')state.helperUntil.ministry=Math.max(Date.now(),state.helperUntil.ministry||0)+15*60*1000;const message=u.id==='ministry'?L(`Министерский запас и сертификат выданы на ${Math.ceil((state.helperUntil.ministry-Date.now())/60000)} мин.`,`Ministry reserves and certificate issued for ${Math.ceil((state.helperUntil.ministry-Date.now())/60000)} min.`):L(`Куплено: «${itemName(u)}» · уровень ${state.counts[u.id]}.`,`Purchased: “${itemName(u)}” · level ${state.counts[u.id]}.`);$('phrase').textContent=message;$('shopMessage').textContent=message;$('shopMessage').className='panel-message success';trackEvent('upgrade_bought',{upgrade:u.id,level:state.counts[u.id]});save();render(true);if(['grandma','chef','delivery'].includes(u.id)){showPanel(null)}}else{playSound('error');const message=L(`Не хватает ${format(p-state.food)} рыбов.`,`You need ${format(p-state.food)} more fish.`);$('phrase').textContent=message;$('shopMessage').textContent=message;$('shopMessage').className='panel-message warning';renderAd();b.classList.add('nope');setTimeout(()=>b.classList.remove('nope'),300)}});
-$('roomEvent').addEventListener('click',()=>{const toy=$('roomEvent');if(!toy.classList.contains('show'))return;const reward=Math.max(10,perClick()*12);state.food+=reward;state.total+=reward;playSound(toy.dataset.sound||'reward',.9);if(Math.random()<.45)playSound(Math.random()<.5?'cat-happy-2':'cat-soft',.68);$('phrase').textContent=toy.dataset.phrase;toy.classList.remove('show');if(!gameIsPaused()&&EventDirector.canRunIdle())showCatThought('hunting',toy.dataset.phrase);save();render();scheduleRoomEvent()});
-$('roomEvent').addEventListener('contextmenu',e=>e.preventDefault());
+// Small room toys share the old random-bonus reward, independently of major scenes.
+const ROOM_EVENT_LIFETIME=9000,ROOM_EVENT_TAP_GAP=240,ROOM_EVENT_MOUSE_STEP=1400;
+const ROOM_MOUSE_POSITIONS=[[20,50],[76,42],[61,64]];
 const roomEvents=[
-  {img:'assets/images/events/yarn.png',sound:'toy-yarn',phrase:'Клубок обезврежен. Он слишком много знал.',enPhrase:'The yarn has been neutralized. It knew too much.'},
-  {img:'assets/images/events/mouse.png',sound:'toy-mouse',phrase:'Мышь внесла добровольный взнос и скрылась.',enPhrase:'The mouse made a voluntary contribution and vanished.'},
-  {img:'assets/images/events/slipper.png',sound:'toy-slipper',phrase:'Найден тапок. Второй объявлен в розыск.',enPhrase:'One slipper found. The other is now wanted.'},
-  {img:'assets/images/events/feather-v2.png',sound:'toy-feather',phrase:'Перо поймано. Шеф утверждает, что это была охота.',enPhrase:'Feather captured. Chef insists it was a hunt.'},
-  {img:'assets/images/events/fish.png',sound:'toy-fish',phrase:'Рыбка сама пришла устраиваться на работу.',enPhrase:'The fish reported for duty on its own.'}
+  {id:'yarn',weight:3,taps:3,img:'assets/images/events/yarn.png',sound:'toy-yarn',phrase:'Клубок обезврежен. Он слишком много знал.',enPhrase:'The yarn has been neutralized. It knew too much.'},
+  {id:'mouse',weight:3,taps:1,img:'assets/images/events/mouse.png',sound:'toy-mouse',phrase:'Мышь внесла добровольный взнос и скрылась.',enPhrase:'The mouse made a voluntary contribution and vanished.'},
+  {id:'slipper',weight:1,taps:1,img:'assets/images/events/slipper.png',sound:'toy-slipper',phrase:'Пойду искать тапки. Меня посетило вдохновение.',enPhrase:'I am off to find your slippers. Inspiration has struck.'},
+  {id:'feather',weight:3,taps:1,img:'assets/images/events/feather-v2.png',sound:'toy-feather',phrase:'Перо поймано. Шеф утверждает, что это была охота.',enPhrase:'Feather captured. Chef insists it was a hunt.'},
+  {id:'fish',weight:3,taps:1,img:'assets/images/events/fish.png',sound:'toy-fish',phrase:'Рыбка сама пришла устраиваться на работу.',enPhrase:'The fish reported for duty on its own.'}
 ];
-let roomEventTimer;
-function pauseGameForAd(){EventDirector.begin('ad');adPlaying=true;stopGameplay();stopAllSounds();clearTimeout(roomEventTimer);$('roomEvent').classList.remove('show')}
+let roomEventTimer=null,roomEventActive=null,roomEventGeneration=0,roomEventLastMouseIndex=-1;
+function pickRoomEvent(random=Math.random()){
+  let value=random*roomEvents.reduce((sum,event)=>sum+event.weight,0);
+  return roomEvents.find(event=>(value-=event.weight)<0)||roomEvents[roomEvents.length-1]
+}
+function roomEventPosition(active,x,y){
+  active.x=x;active.y=y;
+  const toy=$('roomEvent');toy.style.setProperty('--event-x',`${x}%`);toy.style.setProperty('--event-y',`${y}%`);
+}
+function renderRoomEventProgress(active=roomEventActive){
+  if(!active)return;
+  const toy=$('roomEvent'),progress=toy.querySelector('.room-event-progress');
+  const name={yarn:L('Клубок','Yarn'),mouse:L('Мышь','Mouse'),slipper:L('Тапок','Slipper'),feather:L('Перо','Feather'),fish:L('Рыбка','Fish')}[active.event.id];
+  toy.setAttribute('aria-label',active.event.taps>1?`${name} · ${active.taps}/${active.event.taps}`:L(`Поймать: ${name}`,`Catch: ${name}`));
+  if(progress)progress.textContent=`${active.taps}/${active.event.taps}`;
+  toy.dataset.progress=String(active.taps);
+}
+function cancelRoomEvent(){
+  // Invalidate queued callbacks as well as clear all actual timers (old timeout must
+  // never remove, move or reward a later toy).
+  roomEventGeneration++;clearTimeout(roomEventTimer);roomEventTimer=null;
+  const active=roomEventActive;roomEventActive=null;
+  if(active){clearTimeout(active.expiry);clearTimeout(active.move);cancelAnimationFrame(active.guard)}
+  const toy=$('roomEvent');toy.classList.remove('show','room-event-yarn','room-event-mouse','room-event-feather');
+  toy.replaceChildren();toy.removeAttribute('data-event');toy.removeAttribute('data-progress');
+  toy.style.removeProperty('--event-roll');toy.tabIndex=-1;toy.setAttribute('aria-hidden','true');
+}
+function resumeRoomEvent(){if(!gameIsPaused()&&roomEventTimer===null&&!roomEventActive)scheduleRoomEvent()}
+function expireRoomEvent(active){if(roomEventActive!==active)return;cancelRoomEvent();resumeRoomEvent()}
+function guardRoomEvent(active){
+  if(roomEventActive!==active)return;
+  if(Date.now()>=active.expiresAt||!EventDirector.canRunIdle()){expireRoomEvent(active);return}
+  active.guard=requestAnimationFrame(()=>guardRoomEvent(active));
+}
+function moveRoomMouse(active){
+  if(roomEventActive!==active)return;
+  if(Date.now()>=active.expiresAt||!EventDirector.canRunIdle()){expireRoomEvent(active);return}
+  active.mouseIndex=(active.mouseIndex+1)%ROOM_MOUSE_POSITIONS.length;roomEventLastMouseIndex=active.mouseIndex;
+  roomEventPosition(active,...ROOM_MOUSE_POSITIONS[active.mouseIndex]);
+  active.move=setTimeout(()=>moveRoomMouse(active),ROOM_EVENT_MOUSE_STEP);
+}
+function startRoomEvent(event){
+  // Also guard direct/test entry points; no reward opportunity inside modal or major event.
+  if(!event||!EventDirector.canRunIdle())return false;
+  cancelRoomEvent();
+  const active={event,taps:0,readyAt:0,expiresAt:Date.now()+ROOM_EVENT_LIFETIME,expiry:null,move:null,guard:0};roomEventActive=active;
+  const toy=$('roomEvent');toy.dataset.event=event.id;toy.tabIndex=0;toy.removeAttribute('aria-hidden');
+  const art=document.createElement('img');art.src=event.img;art.alt='';art.draggable=false;toy.append(art);
+  if(event.taps>1){const badge=document.createElement('span');badge.className='room-event-progress';badge.setAttribute('aria-hidden','true');toy.append(badge)}
+  if(event.id==='mouse'){
+    const alternatives=ROOM_MOUSE_POSITIONS.map((_,i)=>i).filter(i=>i!==roomEventLastMouseIndex);
+    active.mouseIndex=alternatives[Math.floor(Math.random()*alternatives.length)];roomEventLastMouseIndex=active.mouseIndex;
+    roomEventPosition(active,...ROOM_MOUSE_POSITIONS[active.mouseIndex]);
+    active.move=setTimeout(()=>moveRoomMouse(active),ROOM_EVENT_MOUSE_STEP);
+  }else if(event.id==='feather')roomEventPosition(active,20+Math.random()*60,35+Math.random()*27);
+  else roomEventPosition(active,12+Math.random()*72,30+Math.random()*38);
+  if(['yarn','mouse','feather'].includes(event.id))toy.classList.add(`room-event-${event.id}`);
+  // Establish initial coordinates while hidden; subsequent taps/hops animate instead
+  // of sliding in from a previous toy's stale position.
+  void toy.offsetWidth;renderRoomEventProgress(active);toy.classList.add('show');
+  active.expiry=setTimeout(()=>expireRoomEvent(active),ROOM_EVENT_LIFETIME);
+  active.guard=requestAnimationFrame(()=>guardRoomEvent(active));return true;
+}
+function scheduleRoomEvent(first=false){
+  cancelRoomEvent();const generation=roomEventGeneration;
+  roomEventTimer=setTimeout(()=>{
+    if(generation!==roomEventGeneration)return;
+    roomEventTimer=null;
+    if(!startRoomEvent(pickRoomEvent())&&!gameIsPaused())scheduleRoomEvent();
+  },first?5000:18000+Math.random()*18000);
+}
+$('roomEvent').addEventListener('click',()=>{
+  const active=roomEventActive,toy=$('roomEvent');if(!active||!toy.classList.contains('show'))return;
+  const now=Date.now();if(now>=active.expiresAt||!EventDirector.canRunIdle()){expireRoomEvent(active);return}if(now<active.readyAt)return;
+  active.taps++;const event=active.event;
+  if(active.taps<event.taps){
+    active.readyAt=now+ROOM_EVENT_TAP_GAP;renderRoomEventProgress(active);
+    const dx=active.x>50?-9:9,dy=active.taps===1?4:-6;
+    roomEventPosition(active,Math.max(12,Math.min(84,active.x+dx)),Math.max(30,Math.min(68,active.y+dy)));
+    active.roll=(active.roll||0)+120*(dx<0?-1:1);toy.style.setProperty('--event-roll',`${active.roll}deg`);playSound(event.sound,.55);return;
+  }
+  // Claim exactly once, before effects/rendering (including keyboard/double-clicks).
+  const phrase=gameLanguage==='en'?event.enPhrase:event.phrase;cancelRoomEvent();
+  const reward=Math.max(10,perClick()*12);state.food+=reward;state.total+=reward;
+  if(event.id==='yarn'){
+    // Sparse opt-in save field: old saves naturally have no completed yarn fact.
+    if(!state.roomEventCompleted||typeof state.roomEventCompleted!=='object'||Array.isArray(state.roomEventCompleted))state.roomEventCompleted={};
+    if(state.roomEventCompleted.yarn!==true)state.roomEventCompleted.yarn=true;
+  }
+  playSound(event.sound,.9);if(Math.random()<.45)playSound(Math.random()<.5?'cat-happy-2':'cat-soft',.68);
+  $('phrase').textContent=phrase;if(!gameIsPaused()&&EventDirector.canRunIdle())showCatThought('hunting',phrase);
+  save();render();scheduleRoomEvent();
+});
+$('roomEvent').addEventListener('contextmenu',e=>e.preventDefault());
+function pauseGameForAd(){EventDirector.begin('ad');adPlaying=true;stopGameplay();stopAllSounds()}
 function resumeGameAfterAd(){if(!adPlaying)return;adPlaying=false;EventDirector.end('ad');if(!document.querySelector('.shop.open'))startGameplay();ensureMusic();scheduleRoomEvent()}
-function scheduleRoomEvent(first=false){clearTimeout(roomEventTimer);roomEventTimer=setTimeout(()=>{if(!EventDirector.canRunIdle()){scheduleRoomEvent();return}const event=roomEvents[Math.floor(Math.random()*roomEvents.length)],toy=$('roomEvent');toy.innerHTML=`<img src="${event.img}" alt="">`;toy.dataset.phrase=gameLanguage==='en'?event.enPhrase:event.phrase;toy.dataset.sound=event.sound;toy.style.setProperty('--event-x',`${12+Math.random()*72}%`);toy.style.setProperty('--event-y',`${30+Math.random()*38}%`);toy.classList.add('show');setTimeout(()=>{if(toy.classList.contains('show')){toy.classList.remove('show');scheduleRoomEvent()}},9000)},first?5000:18000+Math.random()*18000)}
 const chefAntics={
   'fur-rub':{
     enabled:true,minLevel:1,type:'authored-scene',
@@ -1439,6 +1644,7 @@ function finishChefAntic(id,cancelled=false,authored=null){
   }
   if(antic.type==='tail-v05'&&!cancelled)$('phrase').textContent=L(...antic.closing);
   if(authored&&!cancelled)$('phrase').textContent=L(...(authored.timeline.portrait?.text||antic.closing));
+  if(completeCareSceneWish(id,cancelled))renderChefWish();
   if(visualReview&&$('reviewSceneStatus'))$('reviewSceneStatus').textContent=L('Можно выбрать следующую сценку','Choose the next scene');
   trackEvent(cancelled?'chef_antic_cancelled':'chef_antic_completed',{antic:id});
   scheduleRoomEvent();
@@ -1485,8 +1691,7 @@ function runChefAntic(id='fur-rub',{manualReview=false}={}){
   if(!EventDirector.begin('chef-antic',duration+1200))return false;
   chefAuthoredWaitingId=null;
   chefAnticRunning=true;lastChefAnticId=id;
-  clearTimeout(roomEventTimer);
-  $('roomEvent').classList.remove('show');
+  cancelRoomEvent();
   $('feed').disabled=true;
   const phrase=L(...antic.phrase),thought=authored||antic.type==='tail-v05'?'':L(...antic.thought);
   $('phrase').textContent=phrase;
@@ -1752,7 +1957,9 @@ function save(){if(suppressSave||!economyReady)return;syncPausedTimers();state.l
 function finishEconomyLoading(){
   if(economyReady)return;
   ChefEconomy.normalize(state,Date.now());
-  const award=ChefEconomy.settleOffline(state,Date.now(),baseCps());
+  const now=Date.now();settleCareReturn(now);
+  if(!Number.isFinite(state.care.nextSceneWishAt))state.care.nextSceneWishAt=now+2*60000;
+  const award=ChefEconomy.settleOffline(state,now,baseCps());
   economyReady=true;economyLastTick=performance.now();
   // Persist the debit and earnings together before exposing gameplay.
   save();
@@ -1779,12 +1986,21 @@ function tickEconomy(){
 function initEconomyTestMode(){
   if(!testMode)return;
   const section=document.createElement('div');section.className='test-actions';
-  section.innerHTML='<label>Offline reserve (seconds) <input id="testOfflineReserve" type="number" min="0" max="3600" value="3600"></label><button data-economy="reserve">Set reserve</button><button data-economy="offline">Simulate 2h offline</button><button data-economy="milestone">Next milestone</button><button data-economy="metrics">Show balance data</button><pre id="testEconomyMetrics"></pre>';
+  section.innerHTML='<label>Offline reserve (seconds) <input id="testOfflineReserve" type="number" min="0" max="3600" value="3600"></label><button data-economy="reserve">Set reserve</button><button data-economy="offline">Simulate 2h offline</button><button data-economy="care-return">Тест: 12 часов отсутствия</button><button data-economy="scene-wish">Тест: следующее желание</button><button data-economy="milestone">Next milestone</button><button data-economy="metrics">Show balance data</button><pre id="testEconomyMetrics"></pre>';
   $('testPanel').append(section);
   section.addEventListener('click',event=>{
     const action=event.target.closest('[data-economy]')?.dataset.economy;if(!action)return;
     if(action==='reserve'){state.offlineReserve=Math.max(0,Math.min(3600,Number($('testOfflineReserve').value)||0))}
     if(action==='offline'){state.lastSeen=Date.now()-2*3600000;const result=ChefEconomy.settleOffline(state,Date.now(),baseCps());$('phrase').textContent=L(`Тест: ${format(result.gain)} рыбов; резерв ${Math.round(state.offlineReserve)} сек.`,`Test: ${format(result.gain)} fish; reserve ${Math.round(state.offlineReserve)}s.`)}
+    if(action==='care-return'){
+      const now=Date.now();state.lastSeen=now-12*3600000;state.care.last=state.lastSeen;delete state.care.returnSettledAt;
+      settleCareReturn(now);state.lastSeen=state.last=now;save();deliverCareReturnNotice();
+      $('phrase').textContent=L('Тест: возвращение после 12 часов.','Test: return after 12 hours.');
+    }
+    if(action==='scene-wish'){
+      const ids=Object.keys(CARE_SCENE_WISHES),index=ids.indexOf(state.care.sceneWish?.scene),id=ids[(index+1)%ids.length];
+      state.care.sceneWish={id:`test:${Date.now()}:${id}`,scene:id,createdAt:Date.now()};sceneWishView=true;save();showPanel('care');
+    }
     if(action==='milestone'){const index=currentLevel(),start=levels[index].at,end=levels[index+1]?.at;if(end){const progress=(state.total-start)/(end-start),fraction=ChefEconomy.config.milestones.find(x=>x>progress+1e-9);if(fraction){state.total=start+(end-start)*fraction}}}
     $('testEconomyMetrics').textContent=JSON.stringify({level:currentLevel()+1,fish:state.food,total:state.total,baseCps:baseCps(),activeCps:cps(),offlineReserveSeconds:Math.round(state.offlineReserve),activeSeconds:Math.round(state.activePlaySeconds),levelActiveSeconds:state.levelActiveSeconds,completions:state.levelCompletions},null,2);
     render(true);updateEconomyProgress();save();
@@ -1792,4 +2008,24 @@ function initEconomyTestMode(){
 }
 
 function syncOrientation(){if(needsLandscape()||masterOrientationPaused){stopGameplay();stopAllSounds()}else{startGameplay();ensureMusic()}}
-setInterval(()=>{syncPausedTimers();tickEconomy();if(!economyReady||gameIsPaused())return;const gain=cps()/10;state.food+=gain;state.total+=gain;render()},100);setInterval(()=>{if(gameIsPaused())return;updateCare();save();if($('care').classList.contains('open'))renderCare();else renderChefWish()},60000);setInterval(save,5000);addEventListener('beforeunload',save);applyGameLanguage(queryParams.get('lang')||'ru');updateCare();render(false);applyLayout();addEventListener('resize',()=>{applyLayout();syncOrientation();requestAnimationFrame(alignIncomeToPrimaryCounter);if(chefAnticRunning&&chefAnticCurrentFrame)requestAnimationFrame(()=>drawChefAnticFrame(chefAnticCurrentFrame))});addEventListener('orientationchange',syncOrientation);addEventListener('load',applyLayout,{once:true});initTestMode();initEconomyTestMode();setInterval(updateEconomyProgress,1000);if(testMode||layoutEditorMode){$('layoutToggle').hidden=false;$('layoutToggle').setAttribute('aria-hidden','false')}if(layoutEditorMode)setLayoutMode(true);initCatThoughts();scheduleRoomEvent(true);scheduleChefAntic(true);setTimeout(()=>trackEvent('session_30_sec'),30000);setTimeout(()=>trackEvent('session_1_min'),60000);setTimeout(()=>trackEvent('session_3_min'),180000);setTimeout(()=>trackEvent('session_5_min'),300000);setTimeout(()=>{introMinElapsed=true;finishIntroWhenReady()},1800);setTimeout(()=>{initialDataReady=true;finishIntroWhenReady()},8000);
+setInterval(()=>{syncPausedTimers();tickEconomy();if(!economyReady||gameIsPaused())return;if(state.care.returnNotice)deliverCareReturnNotice();const gain=cps()/10;state.food+=gain;state.total+=gain;render()},100);setInterval(()=>{if(gameIsPaused())return;updateCare();save();if($('care').classList.contains('open'))renderCare();else renderChefWish()},60000);setInterval(save,5000);addEventListener('beforeunload',save);applyGameLanguage(queryParams.get('lang')||'ru');updateCare();render(false);applyLayout();addEventListener('resize',()=>{applyLayout();syncOrientation();requestAnimationFrame(alignIncomeToPrimaryCounter);if(chefAnticRunning&&chefAnticCurrentFrame)requestAnimationFrame(()=>drawChefAnticFrame(chefAnticCurrentFrame))});addEventListener('orientationchange',syncOrientation);addEventListener('load',applyLayout,{once:true});initTestMode();initEconomyTestMode();setInterval(updateEconomyProgress,1000);if(testMode||layoutEditorMode){$('layoutToggle').hidden=false;$('layoutToggle').setAttribute('aria-hidden','false')}if(layoutEditorMode)setLayoutMode(true);initCatThoughts();scheduleRoomEvent(true);scheduleChefAntic(true);setTimeout(()=>trackEvent('session_30_sec'),30000);setTimeout(()=>trackEvent('session_1_min'),60000);setTimeout(()=>trackEvent('session_3_min'),180000);setTimeout(()=>trackEvent('session_5_min'),300000);setTimeout(()=>{introMinElapsed=true;finishIntroWhenReady()},1800);setTimeout(()=>{initialDataReady=true;finishIntroWhenReady()},8000);
+
+// Helpers speak only while their rendered character is genuinely visible and gameplay is idle.
+helperSpeech=window.ChefHelperSpeech?.mount({
+  game:document.querySelector('.game'),getHelper:kind=>$(kind==='grandma'?'grandmaHelper':'chefHelper'),language:()=>gameLanguage,
+  eligible:()=>economyReady&&gameplayActive&&EventDirector.canRunIdle(),
+  temporarilyBlocked:()=>$('catThought').classList.contains('show')||$('roomEvent').classList.contains('show')
+})||null;
+EventDirector.helperSpeech=helperSpeech;
+
+// Closed review-only entry points: no public debug controls or new economy paths.
+if(testMode&&visualReview){
+  const controls=document.createElement('div');controls.className='test-actions';
+  controls.innerHTML='<button data-room-review="yarn">Событие: Клубок</button><button data-room-review="mouse">Событие: Мышь</button><button data-room-review="feather">Событие: Перо</button><button data-room-review="slipper">Событие: Тапок</button><button data-helper-review="grandma">Реплика: Бабушка</button><button data-helper-review="chef">Реплика: Повар</button>';
+  $('testPanel').append(controls);
+  controls.addEventListener('click',event=>{
+    const room=event.target.closest('[data-room-review]'),helper=event.target.closest('[data-helper-review]');
+    const status=$('reviewSceneStatus');if(room){const started=startRoomEvent(roomEvents.find(item=>item.id===room.dataset.roomReview));if(status)status.textContent=started?L('Поймай предмет в комнате','Catch the object in the room'):L('Закрой меню или дождись конца сценки','Close the menu or wait for the scene');}
+    else if(helper){const started=helperSpeech?.preview(helper.dataset.helperReview);if(status)status.textContent=started?L('Реплика помощника','Helper dialogue'):L('Помощник должен быть видим; закрой меню и дождись конца сценки','Helper must be visible; close menus and wait for the scene');}
+  });
+}

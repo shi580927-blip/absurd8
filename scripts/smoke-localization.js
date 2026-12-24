@@ -3,15 +3,15 @@ const vm=require('vm');
 const ChefEconomy=require('../live-chef-economy');
 
 function createElement(){
-  const classes=new Set();
+  const classes=new Set(),handlers=new Map();
   return {
     style:{setProperty(){},getPropertyValue(){return''},removeProperty(){}},
     classList:{add(...names){names.forEach(name=>classes.add(name))},remove(...names){names.forEach(name=>classes.delete(name))},toggle(name,on){if(on===undefined)on=!classes.has(name);on?classes.add(name):classes.delete(name);return on},contains(name){return classes.has(name)}},
-    append(){},appendChild(){},closest(){return null},children:[],dataset:{},hidden:false,paused:true,volume:0,currentTime:0,
-    setAttribute(){},getAttribute(){return''},addEventListener(){},removeEventListener(){},
+    append(){},appendChild(){},replaceChildren(){this.children=[]},removeAttribute(){},closest(){return null},children:[],dataset:{},hidden:false,paused:true,volume:0,currentTime:0,
+    setAttribute(){},getAttribute(){return''},addEventListener(event,fn){handlers.set(event,fn)},removeEventListener(event){handlers.delete(event)},click(){handlers.get('click')?.({target:this})},
     querySelector(){return createElement()},querySelectorAll(){return[]},focus(){},remove(){},
     play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true},cloneNode(){return createElement()},canPlayType(){return'probably'},
-    getBoundingClientRect(){return{left:0,top:0,width:720,height:900}}
+    getBoundingClientRect(){return{left:0,top:0,right:720,bottom:900,width:720,height:900}},getContext(){return{setTransform(){},clearRect(){},drawImage(){},save(){},restore(){},beginPath(){},moveTo(){},quadraticCurveTo(){},stroke(){}}}
   };
 }
 
@@ -31,6 +31,7 @@ function run(language,options={}){
     URLSearchParams,setTimeout(){return 1},clearTimeout(){},setInterval(){return 1},clearInterval(){},addEventListener(){},
     innerWidth:1280,innerHeight:900,navigator:{clipboard:{writeText:async()=>{}}},prompt(){},Math,Date,JSON
   };
+  if(options.authored)context.ChefAuthoredScenes=options.authored;
   context.window=context;context.parent=context;
   vm.createContext(context);
   vm.runInContext(fs.readFileSync('game.js','utf8'),context,{filename:'game.js'});

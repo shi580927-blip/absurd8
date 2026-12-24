@@ -9,7 +9,7 @@ function harness({sfx=true,ready=true}={}){
   setTimeout(fn,delay){timers.set(++seq,{fn,at:now+delay});return seq},clearTimeout:id=>timers.delete(id),
   requestAnimationFrame:fn=>{raf.set(++seq,fn);return seq},cancelAnimationFrame:id=>raf.delete(id),
   drawChefAnticFrame(frame,{id,index,progress,blend}){frames.push({frame,index,progress,blend,now});return true},
-  hideChefAnticSequence(){raf.clear()},save(){},render(){},scheduleRoomEvent(){},scheduleChefAntic(){},trackEvent(){},showCatThought(){}};
+  hideChefAnticSequence(){raf.clear()},save(){},render(){},scheduleRoomEvent(){},scheduleChefAntic(){},completeCareSceneWish(){return false},trackEvent(){},showCatThought(){}};
  const soundBank={};for(const name of ['cat-purr-15','feed','cat-happy-2']){
   const source={url:name+'.mp3',readyState:ready?4:0,cloneNode(){return {url:source.url,paused:true,currentTime:0,addEventListener(){},pause(){this.paused=true;this.stopped=now},play(){this.paused=false;this.started=now;this.pose=frames.at(-1);players.push(this);return Promise.resolve()}}}};
   soundBank[name]=source;

@@ -1,0 +1,8 @@
+# V17: room mini-events (review candidate)
+
+- Same existing room button, five toy images/sounds and usual spawn cadence (first 5 s; later 18–36 s); lifetime 9 s. No new screen or currency.
+- Yarn rolls a small distance after each of its first two taps, shows `0/3 → 1/3 → 2/3`, and grants the old reward only on tap 3. A 240 ms movement gate prevents accidental rapid double taps counting as three hits.
+- Mouse moves through three room positions, then one tap catches it. The next mouse starts in a different position. Feather drifts with its actual moving hitbox; reduced-motion mode leaves it still. Slipper and fish remain single-tap with their previous jokes; slipper is rare (1/13 weight).
+- Reward on completion remains `max(10, perClick() * 12)` fish and total, not per intermediate tap. A completed yarn records `state.roomEventCompleted.yarn === true` once. An old save has no flag and safely reads as false; no achievement has been created here.
+- Pause, ads, major events, menus and expiry cancel without paying unfinished toys. Schedule-generation and active-object identities reject old callbacks, and all movement/expiry/guard callbacks are cleared on cancellation. Resume starts a fresh normal delay, not a stale partially completed event.
+- Deterministic entry-point test: `node scripts/test-chef-room-events.js`. Tests use simulated click/clock/DOM/audio and the actual game.js handlers, EventDirector and pause callbacks. No audio files are played. Physical-phone and visual browser acceptance are separate.

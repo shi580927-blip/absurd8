@@ -8,7 +8,7 @@ function harness(){
     if(selector==='.shop.open')return el('foodShop').classList.contains('open')?el('foodShop'):null;
     if(selector==='.game')return el('game');return null;
   }},$:el,gameIsPaused:()=>paused,visualReview:false,adRequestPending:false,adPlaying:false,ysdk:{adv:{showRewardedVideo:({callbacks:c})=>{callbacks=c}}},
-    L:(ru,en)=>ru,lastAdWatch:0,AD_WATCH_COOLDOWN:300000,trackEvent(){},renderAd(){},render(){},save(){},syncPausedTimers(){},playSound(){},
+    cancelRoomEvent(){},resumeRoomEvent(){},L:(ru,en)=>ru,lastAdWatch:0,AD_WATCH_COOLDOWN:300000,trackEvent(){},renderAd(){},render(){},save(){},syncPausedTimers(){},playSound(){},
     localStorage:{setItem(){}},pauseGameForAd(){paused=true;context.adPlaying=true},resumeGameAfterAd(){paused=false;context.adPlaying=false;vm.runInContext("EventDirector.end('ad')",context)}};
   vm.createContext(context);
   vm.runInContext(code.slice(code.indexOf('const EVENT_DIRECTOR_CONFIG='),code.indexOf('\nlet chefAnticRunning')),context);
