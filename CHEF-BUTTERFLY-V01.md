@@ -1,0 +1,3 @@
+# Butterfly V01
+
+A 12-second authored scene at level 4. Cat hunt and catch cels redrawn against original reference; the original blue butterfly sprite is animated independently over the 54 flight samples. Total 60 atlas cels and 288 ticks at 24 fps. Two attempts before catching, inspect, comic nibble, surprise, lick, satisfied pose. Original opening/final jokes preserved. Portrait begins at 9.75 seconds, lasts 2.25 seconds. Automatic legacy fallback and review cold-load gate preserved. Tests: all eleven non-browser Node test files passed; decoded atlas bounds passed; browser checked hunting, capture, final text and next scene.

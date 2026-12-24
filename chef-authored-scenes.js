@@ -1,8 +1,8 @@
 /* Authored V01 sprite scenes, separate from Tail V05. Manifest-backed, no looping or game state changes. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.ChefAuthoredScenes=api})(typeof globalThis==='undefined'?this:globalThis,function(){
   'use strict';
-  const ids=Object.freeze(['yarn','vase','overfeed','fur-rub','chair']),fps=24,revision='authored-v03';
-  const jokes={yarn:['Играл. Проиграл.','I played. I lost.'],vase:['Она сама.','It fell by itself.'],chair:['Так было задумано дизайнером.','The designer intended it this way.']};
+  const ids=Object.freeze(['yarn','vase','overfeed','fur-rub','chair','butterfly']),fps=24,revision='authored-v04';
+  const jokes={butterfly:['Записано: успешно отпустил бабочку.','Official record: successfully released a butterfly.'],yarn:['Играл. Проиграл.','I played. I lost.'],vase:['Она сама.','It fell by itself.'],chair:['Так было задумано дизайнером.','The designer intended it this way.']};
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   const positiveInt=n=>Number.isSafeInteger(n)&&n>0;
   function requireId(id){if(!ids.includes(id))throw Error('Unknown authored scene');}

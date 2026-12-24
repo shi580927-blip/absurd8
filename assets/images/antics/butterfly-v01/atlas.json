@@ -1,0 +1,650 @@
+{
+  "name": "KS-butterfly-v01",
+  "fps": 24,
+  "loop": false,
+  "size": {
+    "w": 6400,
+    "h": 3840
+  },
+  "frameSize": {
+    "w": 640,
+    "h": 640
+  },
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9
+  },
+  "image": "atlas.webp",
+  "frames": {
+    "flight0": {
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "flight1": {
+      "x": 640,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "flight2": {
+      "x": 1280,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "flight3": {
+      "x": 1920,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "flight4": {
+      "x": 2560,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "flight5": {
+      "x": 3200,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "flight6": {
+      "x": 3840,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "flight7": {
+      "x": 4480,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "flight8": {
+      "x": 5120,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "flight9": {
+      "x": 5760,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "flight10": {
+      "x": 0,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "flight11": {
+      "x": 640,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "flight12": {
+      "x": 1280,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "flight13": {
+      "x": 1920,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "flight14": {
+      "x": 2560,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "flight15": {
+      "x": 3200,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "flight16": {
+      "x": 3840,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "flight17": {
+      "x": 4480,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "flight18": {
+      "x": 5120,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "flight19": {
+      "x": 5760,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "flight20": {
+      "x": 0,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "flight21": {
+      "x": 640,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "flight22": {
+      "x": 1280,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "flight23": {
+      "x": 1920,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "flight24": {
+      "x": 2560,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "flight25": {
+      "x": 3200,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "flight26": {
+      "x": 3840,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "flight27": {
+      "x": 4480,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "flight28": {
+      "x": 5120,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "flight29": {
+      "x": 5760,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "flight30": {
+      "x": 0,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "flight31": {
+      "x": 640,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "flight32": {
+      "x": 1280,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "flight33": {
+      "x": 1920,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "flight34": {
+      "x": 2560,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "flight35": {
+      "x": 3200,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "flight36": {
+      "x": 3840,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "flight37": {
+      "x": 4480,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "flight38": {
+      "x": 5120,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "flight39": {
+      "x": 5760,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "flight40": {
+      "x": 0,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "flight41": {
+      "x": 640,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "flight42": {
+      "x": 1280,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "flight43": {
+      "x": 1920,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "flight44": {
+      "x": 2560,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "flight45": {
+      "x": 3200,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "flight46": {
+      "x": 3840,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "flight47": {
+      "x": 4480,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "flight48": {
+      "x": 5120,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "flight49": {
+      "x": 5760,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "flight50": {
+      "x": 0,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "flight51": {
+      "x": 640,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "flight52": {
+      "x": 1280,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "flight53": {
+      "x": 1920,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "catch": {
+      "x": 2560,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "inspect": {
+      "x": 3200,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "nibble": {
+      "x": 3840,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "surprise": {
+      "x": 4480,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "lick": {
+      "x": 5120,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    },
+    "smug": {
+      "x": 5760,
+      "y": 3200,
+      "w": 640,
+      "h": 640
+    }
+  },
+  "timeline": [
+    {
+      "frame": "flight0",
+      "ticks": 2
+    },
+    {
+      "frame": "flight1",
+      "ticks": 2
+    },
+    {
+      "frame": "flight2",
+      "ticks": 2
+    },
+    {
+      "frame": "flight3",
+      "ticks": 2
+    },
+    {
+      "frame": "flight4",
+      "ticks": 2
+    },
+    {
+      "frame": "flight5",
+      "ticks": 2
+    },
+    {
+      "frame": "flight6",
+      "ticks": 2
+    },
+    {
+      "frame": "flight7",
+      "ticks": 2
+    },
+    {
+      "frame": "flight8",
+      "ticks": 2
+    },
+    {
+      "frame": "flight9",
+      "ticks": 2
+    },
+    {
+      "frame": "flight10",
+      "ticks": 2
+    },
+    {
+      "frame": "flight11",
+      "ticks": 2
+    },
+    {
+      "frame": "flight12",
+      "ticks": 2
+    },
+    {
+      "frame": "flight13",
+      "ticks": 2
+    },
+    {
+      "frame": "flight14",
+      "ticks": 2
+    },
+    {
+      "frame": "flight15",
+      "ticks": 2
+    },
+    {
+      "frame": "flight16",
+      "ticks": 2
+    },
+    {
+      "frame": "flight17",
+      "ticks": 2
+    },
+    {
+      "frame": "flight18",
+      "ticks": 2
+    },
+    {
+      "frame": "flight19",
+      "ticks": 2
+    },
+    {
+      "frame": "flight20",
+      "ticks": 2
+    },
+    {
+      "frame": "flight21",
+      "ticks": 2
+    },
+    {
+      "frame": "flight22",
+      "ticks": 2
+    },
+    {
+      "frame": "flight23",
+      "ticks": 2
+    },
+    {
+      "frame": "flight24",
+      "ticks": 2
+    },
+    {
+      "frame": "flight25",
+      "ticks": 2
+    },
+    {
+      "frame": "flight26",
+      "ticks": 2
+    },
+    {
+      "frame": "flight27",
+      "ticks": 2
+    },
+    {
+      "frame": "flight28",
+      "ticks": 2
+    },
+    {
+      "frame": "flight29",
+      "ticks": 2
+    },
+    {
+      "frame": "flight30",
+      "ticks": 2
+    },
+    {
+      "frame": "flight31",
+      "ticks": 2
+    },
+    {
+      "frame": "flight32",
+      "ticks": 2
+    },
+    {
+      "frame": "flight33",
+      "ticks": 2
+    },
+    {
+      "frame": "flight34",
+      "ticks": 2
+    },
+    {
+      "frame": "flight35",
+      "ticks": 2
+    },
+    {
+      "frame": "flight36",
+      "ticks": 2
+    },
+    {
+      "frame": "flight37",
+      "ticks": 2
+    },
+    {
+      "frame": "flight38",
+      "ticks": 2
+    },
+    {
+      "frame": "flight39",
+      "ticks": 2
+    },
+    {
+      "frame": "flight40",
+      "ticks": 2
+    },
+    {
+      "frame": "flight41",
+      "ticks": 2
+    },
+    {
+      "frame": "flight42",
+      "ticks": 2
+    },
+    {
+      "frame": "flight43",
+      "ticks": 2
+    },
+    {
+      "frame": "flight44",
+      "ticks": 2
+    },
+    {
+      "frame": "flight45",
+      "ticks": 2
+    },
+    {
+      "frame": "flight46",
+      "ticks": 2
+    },
+    {
+      "frame": "flight47",
+      "ticks": 2
+    },
+    {
+      "frame": "flight48",
+      "ticks": 2
+    },
+    {
+      "frame": "flight49",
+      "ticks": 2
+    },
+    {
+      "frame": "flight50",
+      "ticks": 2
+    },
+    {
+      "frame": "flight51",
+      "ticks": 2
+    },
+    {
+      "frame": "flight52",
+      "ticks": 2
+    },
+    {
+      "frame": "flight53",
+      "ticks": 2
+    },
+    {
+      "frame": "catch",
+      "ticks": 20
+    },
+    {
+      "frame": "inspect",
+      "ticks": 15
+    },
+    {
+      "frame": "catch",
+      "ticks": 8
+    },
+    {
+      "frame": "inspect",
+      "ticks": 10
+    },
+    {
+      "frame": "nibble",
+      "ticks": 14
+    },
+    {
+      "frame": "surprise",
+      "ticks": 14
+    },
+    {
+      "frame": "lick",
+      "ticks": 14
+    },
+    {
+      "frame": "smug",
+      "ticks": 14
+    },
+    {
+      "frame": "lick",
+      "ticks": 10
+    },
+    {
+      "frame": "smug",
+      "ticks": 7
+    },
+    {
+      "frame": "smug",
+      "ticks": 54
+    }
+  ],
+  "portrait": {
+    "image": "portrait.webp",
+    "startFrame": 234,
+    "text": {
+      "ru": "Записано: успешно отпустил бабочку.",
+      "en": "Official record: successfully released a butterfly."
+    }
+  }
+}

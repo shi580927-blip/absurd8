@@ -340,7 +340,7 @@ if(chefTailV05)chefTailV05.load().then(assets=>{chefTailV05Assets=assets}).catch
 const chefAuthored=window.ChefAuthoredScenes||null,chefAuthoredAssets=Object.create(null),chefAuthoredLoadState=Object.create(null);
 let chefAuthoredWaitingId=null,chefFurPurr=null;
 // The production fallback remains available; explicit review waits for the authored artwork.
-for(const id of ['yarn','vase','overfeed','fur-rub','chair']){
+for(const id of ['yarn','vase','overfeed','fur-rub','chair','butterfly']){
   if((id==='overfeed'||id==='fur-rub')&&!visualReview)continue;
   chefAuthoredLoadState[id]=chefAuthored?'loading':'failed';
   if(chefAuthored)chefAuthored.load(id).then(assets=>{chefAuthoredAssets[id]=assets;chefAuthoredLoadState[id]='ready';refreshChefAuthoredReviewStatus(id)}).catch(()=>{chefAuthoredLoadState[id]='failed';refreshChefAuthoredReviewStatus(id)});
@@ -911,6 +911,7 @@ const chefAntics={
   butterfly:{
     enabled:true,minLevel:4,type:'butterfly',duration:window.ChefButterfly?.duration||4300,
     phrase:['Тихо. У Шефа чрезвычайно важное дело.','Quiet. Chef is on very important business.'],
+    closing:['Записано: успешно отпустил бабочку.','Official record: successfully released a butterfly.'],
     thought:['Я её отпустил. Так и было задумано.','I let it go. That was the plan.'],reaction:'innocent'
   },
   yarn:{
@@ -1329,7 +1330,7 @@ function finishChefAntic(id,cancelled=false,authored=null){
   if(id==='groom')state.care.mood=Math.min(100,state.care.mood+4);
   if(id==='sleep'||id==='groom'){save();render(true)}
   $('phrase').textContent=L('Шеф закончил. Можно снова обслуживать.','Chef is finished. Service may resume.');
-  if(id==='butterfly'&&!cancelled){
+  if(id==='butterfly'&&!cancelled&&!authored){
     $('phrase').textContent=L('Записано: успешно отпустил бабочку.','Official record: successfully released a butterfly.');
     showCatThought(antic.reaction,L(...antic.thought));
   }
@@ -1345,7 +1346,7 @@ function finishChefAntic(id,cancelled=false,authored=null){
   scheduleChefAntic();
 }
 function chefAuthoredReviewStatus(id,manualReview){
-  if(!(visualReview&&manualReview)||!['yarn','vase','overfeed','fur-rub','chair'].includes(id)||chefAuthoredAssets[id])return '';
+  if(!(visualReview&&manualReview)||!['yarn','vase','overfeed','fur-rub','chair','butterfly'].includes(id)||chefAuthoredAssets[id])return '';
   return chefAuthoredLoadState[id]==='loading'?L('Новая анимация загружается… Нажми ещё раз после загрузки.','The new animation is loading… Try again once it is ready.'):
     L('Не удалось загрузить новую анимацию. Обнови страницу и попробуй снова.','The new animation could not load. Reload the page and try again.');
 }
@@ -1365,7 +1366,7 @@ function runChefAntic(id='fur-rub',{manualReview=false}={}){
     $('phrase').textContent=reviewWait;return false;
   }
   if(!EventDirector.canStartMajor('chef-antic',{manualReview}))return false;
-  if(antic.type==='butterfly'&&!chefButterflyReady()){
+  if(antic.type==='butterfly'&&!authored&&!chefButterflyReady()){
     if(testMode)$('phrase').textContent=L('Спрайты погони ещё загружаются.','Chase sprites are still loading.');
     return false;
   }
@@ -1416,7 +1417,7 @@ function availableChefAntics(){
   const level=currentLevel()+1;
   return Object.keys(chefAntics).filter(id=>{
     const antic=chefAntics[id];
-    return antic.enabled!==false&&!antic.reviewOnly&&level>=(antic.minLevel||1)&&(!antic.frames||chefAnticAtlasReady)&&(antic.type!=='butterfly'||chefButterflyReady())&&(antic.type!=='prop-scene'||!!chefAuthoredAssets[id]||chefPropSceneReady())&&(antic.type!=='tail-v05'||!!chefTailV05Assets)
+    return antic.enabled!==false&&!antic.reviewOnly&&level>=(antic.minLevel||1)&&(!antic.frames||chefAnticAtlasReady)&&(antic.type!=='butterfly'||!!chefAuthoredAssets[id]||chefButterflyReady())&&(antic.type!=='prop-scene'||!!chefAuthoredAssets[id]||chefPropSceneReady())&&(antic.type!=='tail-v05'||!!chefTailV05Assets)
   })
 }
 function pickChefAntic(){
