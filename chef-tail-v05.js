@@ -39,6 +39,45 @@
       return {elapsed,done:elapsed>=limit};
     };
   }
+  // The six right-facing drawings contain a broad, low-alpha extraction halo.
+  // Retain every opaque/near-opaque pixel, then feather only the local 2–3 px edge.
+  // Seeds are taken from the ORIGINAL alpha so partially transparent blur cannot grow a new silhouette.
+  const rightKeys=Object.freeze(['right0','right1','right2','right3','right4','right5']);
+  const edgeOffsets=[];
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    const d2=dx*dx+dy*dy;if(d2>0&&d2<9)edgeOffsets.push([dx,dy,d2]);
+  }
+  edgeOffsets.sort((a,b)=>a[2]-b[2]);
+  function cleanRightEdge(rgba,width,height){
+    const originalAlpha=new Uint8Array(width*height);
+    for(let i=0;i<originalAlpha.length;i++)originalAlpha[i]=rgba[4*i+3];
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      const i=y*width+x,alpha=originalAlpha[i];
+      if(alpha===0||alpha>=220)continue;
+      let distance=3;
+      for(const [dx,dy,d2] of edgeOffsets){
+        const xx=x+dx,yy=y+dy;
+        if(xx>=0&&xx<width&&yy>=0&&yy<height&&originalAlpha[yy*width+xx]>=220){distance=Math.sqrt(d2);break}
+      }
+      rgba[4*i+3]=Math.round(alpha*clamp(3-distance,0,1));
+    }
+    return rgba;
+  }
+  function prepareRightCels(atlas,frames){
+    // Cache only the six affected cells, leaving the original atlas (including spin blur) untouched.
+    const cleanCels=Object.create(null);
+    for(const key of rightKeys){
+      const frame=frames[key],canvas=document.createElement('canvas');
+      canvas.width=frame.w;canvas.height=frame.h;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      if(!ctx)throw Error('Tail V05 edge canvas unavailable');
+      ctx.drawImage(atlas,frame.x,frame.y,frame.w,frame.h,0,0,frame.w,frame.h);
+      const pixels=ctx.getImageData(0,0,frame.w,frame.h);
+      cleanRightEdge(pixels.data,frame.w,frame.h);
+      ctx.putImageData(pixels,0,0);cleanCels[key]=canvas;
+    }
+    return cleanCels;
+  }
   function loadImage(url){return new Promise((resolve,reject)=>{
     const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(Error('Tail V05 image unavailable'));image.src=url;
   });}
@@ -48,7 +87,7 @@
     const data=await response.json(),timeline=createTimeline(data);
     const [atlas,portrait]=await Promise.all([loadImage(base+data.image),loadImage(base+data.portrait.image)]);
     if(atlas.naturalWidth!==data.size.w||atlas.naturalHeight!==data.size.h||!portrait.naturalWidth)throw Error('Tail V05 image dimensions mismatch');
-    return {timeline,atlas,portrait};
+    return {timeline,atlas,portrait,cleanCels:prepareRightCels(atlas,data.frames)};
   }
-  return {fps,totalTicks,portraitTick,duration,portraitStart,portraitDuration,createTimeline,clock,load};
+  return {fps,totalTicks,portraitTick,duration,portraitStart,portraitDuration,createTimeline,clock,load,cleanRightEdge,prepareRightCels};
 });

@@ -1181,7 +1181,8 @@ function playChefTailV05({manualReview=false}={}){
     const dw=frame.w*scale,dh=frame.h*scale;
     const x=Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left));
     const floor=Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
-    ctx.drawImage(assets.atlas,frame.x,frame.y,frame.w,frame.h,x-assets.timeline.anchor.x*dw,floor-assets.timeline.anchor.y*dh,dw,dh);
+    const corrected=assets.cleanCels?.[shot.key];
+    ctx.drawImage(corrected||assets.atlas,corrected?0:frame.x,corrected?0:frame.y,frame.w,frame.h,x-assets.timeline.anchor.x*dw,floor-assets.timeline.anchor.y*dh,dw,dh);
     canvas.dataset.tailFrame=shot.key;
     if(shot.portrait){
       if(!portraitShown){showChefTailV05Portrait();portraitShown=true}

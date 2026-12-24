@@ -14,6 +14,7 @@ const port=process.env.CHEF_TEST_PORT||18765;
    assert.equal(await frame.evaluate(()=>document.documentElement.lang),lang);
    assert.equal(await frame.evaluate(()=>chefTailV05Assets.atlas.naturalWidth),3072);
    assert.equal(await frame.evaluate(()=>chefTailV05Assets.atlas.naturalHeight),2560);
+   assert.deepEqual(await frame.evaluate(()=>Object.keys(chefTailV05Assets.cleanCels)),['right0','right1','right2','right3','right4','right5']);
    assert.equal(await frame.evaluate(()=>availableChefAntics().includes('tail')),true);
    await frame.evaluate(()=>{window.dataLayer=[];state.music=false;state.sfx=false;});
    let expected=lang==='ru'?'Хвост повержен. Я великолепен.':'The tail is vanquished. I am magnificent.';
