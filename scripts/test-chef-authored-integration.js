@@ -18,6 +18,7 @@ for(const id of ['yarn','vase','chair','butterfly'])for(const lang of ['ru','en'
  for(let run=1;run<=2;run++){
   assert.equal(h.run(`runChefAntic('${id}',{manualReview:true})`),true);assert.equal(h.major(),'chef-antic');assert.equal(h.get('feed').disabled,true);assert.equal(h.duration(),12200);assert.equal(h.run(`runChefAntic('${id}',{manualReview:true})`),false);
   h.step(0);assert.equal(h.get('chefAnticCanvas').dataset.authoredFrame,'first');assert.equal(h.lastDraw()[0],h.c.chefAuthoredAssets[id].atlas);
+  const draw=h.lastDraw(),full=Math.min(1600*.70,700*.96,Math.max(700*.85,350*1.23));assert(Math.abs(draw[7]-full*.85)<1e-6);assert(Math.abs(draw[6]+.9*draw[8]-550)<1e-6,'authored floor anchor unchanged');
   for(let i=1;i<204;i++){h.step();if(i===50){h.pause(true);h.step(20000);h.pause(false);h.step(0)}assert.equal(h.shows(),run-1,'no early portrait');}
   h.step();if(h.shows()<run)h.step();assert.equal(h.shows(),run);assert.equal(h.get('catThoughtText').textContent,jokes[id][lang==='en'?1:0]);assert.equal(h.get('game').classList.contains('chef-authored-portrait-active'),true);
   for(let i=0;i<70&&h.c.chefAnticRunning;i++)h.step();assert.equal(h.c.chefAnticRunning,false);assert.equal(h.get('feed').disabled,false);assert.equal(h.major(),null);assert.equal(h.get('catThought').classList.contains('show'),false);assert.equal(h.get('game').classList.contains('chef-authored-portrait-active'),false);assert.equal(h.generic(),0);assert.equal(h.events.filter(e=>e.event==='chef_antic_completed').length,run);assert.equal(h.c.state.food,50);assert.equal(h.c.state.total,100);
@@ -73,6 +74,14 @@ for(const review of [false,true])for(const id of ['fur-rub','overfeed'])for(cons
  assert.equal(h.get('feed').disabled,eligible);assert.equal(h.major(),eligible?'chef-antic':null);assert.deepEqual(h.legacyCalls,[]);
  if(eligible){h.step(0);assert.equal(h.get('chefAnticCanvas').dataset.authoredFrame,'last');for(let i=0;i<65;i++)h.step();assert.equal(h.c.chefAnticRunning,false);assert.equal(h.get('feed').disabled,false)}
  assert.equal(h.c.state.food,50);assert.equal(h.c.state.total,100);assert.equal(h.c.state.counts.grandma,grandma);
+}
+// Grandma opening and final cat joke must match the real localized manifest and the last phrase.
+for(const lang of ['ru','en']){
+ const h=harness({lang,review:true});const actual=require('../assets/images/antics/overfeed-v01/atlas.json');
+ h.c.chefAuthoredAssets.overfeed={timeline:A.createTimeline('overfeed',actual),atlas:{naturalWidth:actual.size.w,naturalHeight:actual.size.h},portrait:{src:'portrait.webp'}};
+ assert.equal(h.run("runChefAntic('overfeed',{manualReview:true})"),true);assert.equal(h.get('phrase').textContent,lang==='ru'?'Бабушка: «Ещё ложечку. Совсем маленькую!»':'Grandma: “One more spoonful. Just a tiny one!”');
+ h.step(0);for(let n=0;n<actual.timeline.reduce((sum,c)=>sum+c.ticks,0)+2;n++)h.step();
+ assert.equal(h.get('catThoughtText').textContent,actual.portrait.text[lang]);assert.equal(h.get('phrase').textContent,actual.portrait.text[lang]);assert.equal(h.get('feed').disabled,false);
 }
 const travel=harness();
 const x=t=>travel.run(`chefFurTravel(1600,720,${t},11000)`);

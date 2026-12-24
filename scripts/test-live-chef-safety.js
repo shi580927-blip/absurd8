@@ -34,7 +34,8 @@ for(const antic of ['sleep','groom','sing']){const h=harness();h.run("EventDirec
   h.context.visualReview=true;
   assert.equal(h.run(natural),false,'autonomous antics still wait');
   assert.equal(h.run(manual),true,'next scene is available immediately in visual review');
-  assert.equal(h.run("EventDirector.canStartMajor('zoomies',{manualReview:true})"),false);
+  assert.equal(h.run("EventDirector.canStartMajor('zoomies')"),false,'autonomous zoomies still wait');
+  assert.equal(h.run("EventDirector.canStartMajor('zoomies',{manualReview:true})"),true,'explicit zoomies review has the same cooldown bypass as antic review');
   h.run("EventDirector.begin('zoomies')");
   assert.equal(h.run(manual),false,'manual review cannot overlap another major scene');
 }

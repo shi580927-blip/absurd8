@@ -238,7 +238,7 @@ async function loadWebAudioBuffer(url){
   sharedAudioLoads.set(url,promise);return promise;
 }
 class WebAudioTrack{
-  constructor(url){this.url=url;this.loop=false;this._volume=1;this._offset=0;this._playing=false;this._source=null;this._gain=null;this._buffer=null;this._startedAt=0;this._manualStop=false;this._listeners={ended:new Set(),error:new Set()};this._preload='none'}
+  constructor(url){this.url=url;this.loop=false;this._volume=1;this._offset=0;this._playing=false;this._source=null;this._gain=null;this._buffer=null;this._startedAt=0;this._pendingPlay=null;this._listeners={ended:new Set(),error:new Set()};this._preload='none'}
   get paused(){return !this._playing} get readyState(){return this._buffer?4:0} get duration(){return this._buffer?.duration||0} get volume(){return this._volume}
   set volume(value){this._volume=Math.max(0,Math.min(1,Number(value)||0));if(this._gain)this._gain.gain.value=this._volume}
   get preload(){return this._preload} set preload(value){this._preload=value;if(value==='auto')this.load().catch(()=>{})}
@@ -248,8 +248,51 @@ class WebAudioTrack{
   cloneNode(){const copy=new WebAudioTrack(this.url);copy._buffer=this._buffer;copy.loop=this.loop;copy.volume=this.volume;return copy}
   addEventListener(type,handler,options={}){if(!this._listeners[type])this._listeners[type]=new Set();this._listeners[type].add({handler,once:!!options.once})}
   _emit(type){const listeners=this._listeners[type];if(!listeners)return;[...listeners].forEach(entry=>{try{entry.handler()}catch(error){}if(entry.once)listeners.delete(entry)})}
-  async play(){if(this._playing)return;const context=audioContext();if(!context)throw new Error('Web Audio API is not supported');if(context.state==='suspended')await context.resume();this._buffer=this._buffer||await loadWebAudioBuffer(this.url);const source=context.createBufferSource(),gain=context.createGain();source.buffer=this._buffer;source.loop=!!this.loop;gain.gain.value=this._volume;source.connect(gain);gain.connect(context.destination);const offset=this.duration?this._offset%this.duration:0;this._source=source;this._gain=gain;this._manualStop=false;this._playing=true;this._startedAt=context.currentTime-offset;source.onended=()=>{const manual=this._manualStop;this._source=null;this._gain=null;if(manual)return;this._playing=false;this._offset=0;this._emit('ended')};try{source.start(0,offset)}catch(error){this._playing=false;this._source=null;this._gain=null;this._emit('error');throw error}}
-  pause(){if(!this._playing)return;this._offset=this.currentTime;this._playing=false;this._manualStop=true;try{this._source?.stop()}catch(error){}try{this._source?.disconnect();this._gain?.disconnect()}catch(error){}this._source=null;this._gain=null}
+  // At most one asynchronous start owns a track. A pause revokes that ownership
+  // even before AudioContext.resume() or decoding has completed.
+  async play(){
+    if(this._playing)return;
+    if(this._pendingPlay)return this._pendingPlay.promise;
+    const request={};this._pendingPlay=request;
+    request.promise=this._start(request);return request.promise;
+  }
+  async _start(request){
+    let source=null,gain=null;
+    try{
+      const context=audioContext();if(!context)throw new Error('Web Audio API is not supported');
+      if(context.state==='suspended')await context.resume();
+      if(this._pendingPlay!==request)return;
+      this._buffer=this._buffer||await loadWebAudioBuffer(this.url);
+      if(this._pendingPlay!==request)return;
+      source=context.createBufferSource();gain=context.createGain();
+      source.buffer=this._buffer;source.loop=!!this.loop;gain.gain.value=this._volume;
+      source.connect(gain);gain.connect(context.destination);
+      const offset=this.duration?this._offset%this.duration:0;
+      this._source=source;this._gain=gain;this._playing=true;this._startedAt=context.currentTime-offset;
+      source.onended=()=>{
+        // WebAudio may deliver the ended event after stop() and a newer play().
+        if(this._source!==source)return;
+        this._source=null;this._gain=null;this._playing=false;this._offset=0;
+        this._disconnect(source,gain);this._emit('ended');
+      };
+      source.start(0,offset);
+    }catch(error){
+      if(this._source===source){this._source=null;this._gain=null;this._playing=false}
+      this._disconnect(source,gain);
+      if(this._pendingPlay===request){this._emit('error');throw error}
+    }finally{if(this._pendingPlay===request)this._pendingPlay=null}
+  }
+  _disconnect(source,gain){try{source?.disconnect()}catch(error){}try{gain?.disconnect()}catch(error){}}
+  pause(){
+    this._pendingPlay=null;
+    if(!this._playing)return;
+    this._offset=this.currentTime;this._playing=false;
+    const source=this._source,gain=this._gain;
+    // Clear the identity before stop(), so even a synchronous ended callback is stale.
+    this._source=null;this._gain=null;
+    try{source?.stop()}catch(error){}
+    this._disconnect(source,gain);
+  }
 }
 const soundExt='mp3';
 const zoomiesAudioTracks=[1,2].map(()=>{const audio=new WebAudioTrack(`assets/audio/tygydyk-owner.${soundExt}?v=20260924-3`);audio.preload='auto';audio.volume=1;audio.loop=false;return audio});
@@ -309,7 +352,7 @@ const EventDirector={
   },
   canStartMajor(name,{sourcePanel=null,manualReview=false}={}){
     const autonomous=name==='chef-antic'||name==='zoomies';
-    const cooling=autonomous&&!(visualReview&&manualReview&&name==='chef-antic')&&this.major!==name&&Date.now()<this.nextMajorAllowedAt;
+    const cooling=autonomous&&!(visualReview&&manualReview)&&this.major!==name&&Date.now()<this.nextMajorAllowedAt;
     return !gameIsPaused()&&!adRequestPending&&!cooling&&!this.uiBusy(sourcePanel)&&!this.busy(name);
   },
   canRunIdle(){
@@ -937,7 +980,7 @@ const chefAntics={
   },
   overfeed:{
     enabled:true,minLevel:1,type:'authored-scene',
-    phrase:['Бабушка: «Котик похудел, котика никто не кормит!»','Grandma: “Kitty has lost weight. Nobody feeds the poor thing!”'],closing:['Бабушка: «Одни косточки остались. Где-то глубоко внутри».','Grandma: “Nothing but skin and bones. Somewhere deep inside.”']
+    phrase:['Бабушка: «Ещё ложечку. Совсем маленькую!»','Grandma: “One more spoonful. Just a tiny one!”'],closing:['Ба, у меня ещё обед во рту, а ты уже ужин!','Gran, I’m still chewing lunch and you’re already serving dinner!']
   },
   chair:{
     enabled:true,minLevel:9,type:'prop-scene',duration:window.ChefPropScenes?.duration.chair||4290,
@@ -946,6 +989,8 @@ const chefAntics={
     thought:['Кресло стало авторским.','The chair is now a designer piece.'],reaction:'innocent'
   }
 };
+// Uniform scene scale; preserves floor anchor and the relative size of cat and props.
+const CHEF_ANTIC_DRAW_SCALE=.85;
 const chefAnticVisual={
   sleep:{scale:.90,sceneWidth:.62,widthScale:1.08},
   groom:{scale:.84,sceneWidth:.60,widthScale:1.05},
@@ -997,7 +1042,7 @@ function paintChefAnticFrame(ctx,canvas,frameKey,id,index,progress,alpha=1,opts=
   const catW=Math.max(1,catRect.width*dpr),catH=Math.max(1,catRect.height*dpr);
   const maxH=catH*visual.scale;
   const maxW=Math.min(canvas.width*visual.sceneWidth,catW*visual.widthScale);
-  const fit=Math.min(maxW/sw,maxH/sh);
+  const fit=Math.min(maxW/sw,maxH/sh)*CHEF_ANTIC_DRAW_SCALE;
   const dw=sw*fit,dh=sh*fit;
   const anchorX=(catRect.left+catRect.width/2-sceneRect.left)*dpr;
   const anchorBottom=(catRect.bottom-sceneRect.top)*dpr;
@@ -1075,14 +1120,14 @@ function playChefButterfly(){
     const src=stalking?chefPortrait.sheets.stalk:CHEF_ANTIC_ATLAS_SOURCE;
     const fx=atlas.naturalWidth/src.width,fy=atlas.naturalHeight/src.height;
     const fit=Math.min(w*.36/sw, h*.49/sh, Math.max(h*.31,cat.height*.88)/sh);
-    const size=stalking?Math.min(fit,Math.max(w*.175,cat.width*.94)/sw):fit;
+    const size=(stalking?Math.min(fit,Math.max(w*.175,cat.width*.94)/sw):fit)*CHEF_ANTIC_DRAW_SCALE;
     const dw=sw*size,dh=sh*size;
     ctx.save();
     ctx.fillStyle='#25112950';ctx.globalAlpha=shot.cat.alpha;
     ctx.beginPath();ctx.ellipse(shot.cat.x,Math.min(h*.95,geom.floor),dw*.37,Math.max(3,dh*.045),0,0,Math.PI*2);ctx.fill();
     ctx.translate(shot.cat.x,shot.cat.y);ctx.scale(shot.cat.dir,1);
     ctx.drawImage(atlas,x*fx,y*fy,sw*fx,sh*fy,-dw/2,-dh,dw,dh);ctx.restore();
-    scene.paintWing(ctx,shot.wing,Math.max(12,Math.min(w*.034,h*.067,38)),shot.spark);
+    scene.paintWing(ctx,shot.wing,Math.max(12,Math.min(w*.034,h*.067,38))*CHEF_ANTIC_DRAW_SCALE,shot.spark);
     if(time.done){finishChefAntic('butterfly');return}
     chefAnticRaf=requestAnimationFrame(tick);
   };
@@ -1131,7 +1176,7 @@ function playChefPropScene(id){
       if(!reduced&&phase==='break')playSound('error',.34);
       if(!reduced&&phase==='scratch')playSound('toy-yarn',.38);
     }
-    const scale=id==='tail'?Math.min(w*.64/310,h*.96/480,Math.max(h*.85,cat.height*1.23)/480):id==='yarn'?Math.min(w*.55/355,h*.77/480,Math.max(h*.65,cat.height*1.04)/480):Math.min(w*.49/481,h*.77/480,Math.max(h*.58,cat.height*.94)/480);
+    const scale=(id==='tail'?Math.min(w*.64/310,h*.96/480,Math.max(h*.85,cat.height*1.23)/480):id==='yarn'?Math.min(w*.55/355,h*.77/480,Math.max(h*.65,cat.height*1.04)/480):Math.min(w*.49/481,h*.77/480,Math.max(h*.58,cat.height*.94)/480))*CHEF_ANTIC_DRAW_SCALE;
     const dw=frame.w*scale, dh=frame.h*scale,unit=480*scale;
     const x=Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left));
     const floor=Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
@@ -1190,7 +1235,7 @@ function playChefTailV05({manualReview=false}={}){
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     const shot=assets.timeline.sample(time.elapsed,reduced),frame=shot.frame;
-    const scale=Math.min(w*.64/frame.w,h*.96/frame.h,Math.max(h*.85,cat.height*1.23)/frame.h);
+    const scale=Math.min(w*.64/frame.w,h*.96/frame.h,Math.max(h*.85,cat.height*1.23)/frame.h)*CHEF_ANTIC_DRAW_SCALE;
     const dw=frame.w*scale,dh=frame.h*scale;
     const x=Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left));
     const floor=Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
@@ -1277,7 +1322,7 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     const shot=assets.timeline.sample(time.elapsed,reduced),frame=shot.frame;
-    const scale=fur?Math.min(w*.91/frame.w,h*1.03/frame.h):Math.min(w*.70/frame.w,h*.96/frame.h,Math.max(h*.85,cat.height*1.23)/frame.h),dw=frame.w*scale,dh=frame.h*scale;
+    const scale=(fur?Math.min(w*.91/frame.w,h*1.03/frame.h):Math.min(w*.70/frame.w,h*.96/frame.h,Math.max(h*.85,cat.height*1.23)/frame.h))*CHEF_ANTIC_DRAW_SCALE,dw=frame.w*scale,dh=frame.h*scale;
     // In the review build keep the large cat in the visible area beside the open test menu.
     const testPanel=fur&&visualReview?$('testPanel'):null;
     const menuLeft=testPanel&&!testPanel.hidden&&!testPanel.classList.contains('compact')?Math.max(0,Math.min(w*.26,testPanel.getBoundingClientRect().right-rect.left+6||0)):0;
@@ -1571,15 +1616,15 @@ const nextZoomiesInterval=()=> (30+Math.random()*15)*60*1000;
 let ZOOMIES_INTERVAL=nextZoomiesInterval();
 const ZOOMIES_DURATION=6400;
 const zoomiesFrames=[1,2,3].map(n=>{const img=new Image();img.src=`assets/images/reactions/tigidik_${n}.webp`;return img});
-function zoomiesBlocked(){return !EventDirector.canStartMajor('zoomies')}
+function zoomiesBlocked({manualReview=false}={}){return !EventDirector.canStartMajor('zoomies',{manualReview})}
 function zoomiesPose(progress,path){
   const angle=progress*Math.PI*2*path.turns,direction=path.direction;
   if(path.kind==='walls')return {x:50+40*Math.sin(angle),y:50+35*Math.cos(angle),rotation:-angle*180/Math.PI,scale:.85,flip:1};
   if(path.kind==='eight')return {x:50+38*Math.sin(angle),y:50+30*Math.sin(angle*2),rotation:Math.sin(angle*2)*30,scale:.9,flip:Math.cos(angle)>=0?1:-1};
   return {x:50+direction*Math.sin(angle)*34*(1-.35*progress),y:68-40*progress+12*(1-.3*progress)*Math.cos(angle),rotation:direction*Math.sin(angle)*18,scale:1-.25*progress,flip:direction*Math.cos(angle)>=0?1:-1};
 }
-function startZoomies(kind){
-  if(zoomiesRunning||zoomiesBlocked()||!zoomiesFrames.every(img=>img.complete&&img.naturalWidth))return false;
+function startZoomies(kind,{manualReview=false}={}){
+  if(zoomiesRunning||zoomiesBlocked({manualReview})||!zoomiesFrames.every(img=>img.complete&&img.naturalWidth))return false;
   if(!EventDirector.begin('zoomies'))return false;
   zoomiesRunning=true;zoomiesElapsed=-1600;state.zoomiesActiveMs=0;ZOOMIES_INTERVAL=nextZoomiesInterval();
   zoomiesPath={kind:['spiral','walls','eight'].includes(kind)?kind:['spiral','walls','eight'][Math.floor(Math.random()*3)],direction:Math.random()<.5?-1:1,turns:3};
@@ -1615,7 +1660,7 @@ function tickZoomies(timestamp){
         }
         const frame=zoomiesFrames[Math.floor(zoomiesElapsed/100)%3].src;if(cat.src!==frame)cat.src=frame;
         cat.style.left=`${pose.x}%`;cat.style.top=`${pose.y}%`;
-        cat.style.transform=`translate(-50%,-50%) rotate(${pose.rotation}deg) scale(${pose.scale}) scaleX(${pose.flip})`;
+        cat.style.transform=`translate(-50%,-50%) rotate(${pose.rotation}deg) scale(${pose.scale*CHEF_ANTIC_DRAW_SCALE}) scaleX(${pose.flip})`;
       }
     }else{
       state.zoomiesActiveMs=Math.min(ZOOMIES_INTERVAL,(Number.isFinite(state.zoomiesActiveMs)?Math.max(0,state.zoomiesActiveMs):0)+dt);
@@ -1625,7 +1670,7 @@ function tickZoomies(timestamp){
   if(zoomiesBlocked())pauseZoomiesAudio();
   requestAnimationFrame(tickZoomies);
 }
-$('testZoomies').addEventListener('click',()=>{if(testMode&&!startZoomies($('testZoomiesRoute').value))$('phrase').textContent=L('Закройте меню и редактор; дождитесь завершения тыгыдыка и загрузки кадров.','Close menus and the editor; wait for zoomies to finish and frames to load.')});
+$('testZoomies').addEventListener('click',()=>{if(testMode&&!startZoomies($('testZoomiesRoute').value,{manualReview:visualReview}))$('phrase').textContent=L('Закройте меню и редактор; дождитесь завершения тыгыдыка и загрузки кадров.','Close menus and the editor; wait for zoomies to finish and frames to load.')});
 requestAnimationFrame(tickZoomies);
 function updateMobileControls(){
   const side=['left','right'].includes(state.feedSide)?state.feedSide:'right';

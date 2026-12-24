@@ -22,6 +22,7 @@ for(const lang of ['ru','en'])for(const reduced of [false,true]){
   assert.equal(h.run("runChefAntic('tail',{manualReview:true})"),false);
   h.step(0);
   assert.equal(h.get('chefAnticCanvas').dataset.tailFrame,'twitch0','explicit review always starts at first pose');
+  const draw=h.lastDraw(),full=Math.min(1600*.64,700*.96,Math.max(700*.85,350*1.23));assert(Math.abs(draw[7]-full*.85)<1e-6);assert(Math.abs(draw[6]+data.anchor.y*draw[8]-550)<1e-6,'tail floor anchor unchanged');
   // Check all authored intermediate cels and all three spin stretches, not just the final frame.
   const spinPasses=[];let inSpin=false;
   for(let i=1;i<Tail.portraitTick;i++){
