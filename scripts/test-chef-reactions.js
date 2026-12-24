@@ -24,3 +24,8 @@ assert.equal(R.moodReaction({hunger:70,mood:74}), 'happy');
 assert.equal(R.nextMicroAt(()=>0), 15);
 assert.equal(R.nextMicroAt(()=>0.99999), 35);
 console.log('PASS Chef reaction atlases, timing, reduced motion and thresholds');
+// The approved hunting face must be the full portrait, not a crop of the full-body stalking atlas.
+const source=fs.readFileSync(path.join(__dirname,'..','game.js'),'utf8');
+assert(source.includes("const animated=reaction!=='hunting'&&paintChefPortrait(reaction,thought)"));
+assert(source.includes("hunting:'assets/images/reactions/reaction-hunting.webp'"));
+assert(fs.existsSync(path.join(__dirname,'..','assets/images/reactions/reaction-hunting.webp')));

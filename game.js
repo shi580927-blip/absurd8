@@ -703,13 +703,14 @@ function showCatThought(kind,text){
   if(chefPortraitRaf)cancelAnimationFrame(chefPortraitRaf);
   chefPortraitRaf=0;thoughtSide=!thoughtSide;
   const reaction=catReactionImages[kind]?kind:'fussy',thought=$('catThought'),img=$('catThoughtImage'),canvas=$('catReactionPortrait');
-  const animated=paintChefPortrait(reaction,thought);
+  // Hunting is the approved expressive face, not the substitute full-body stalk atlas.
+  const animated=reaction!=='hunting'&&paintChefPortrait(reaction,thought);
   if(canvas)canvas.hidden=!animated;
   img.hidden=animated;
   if(!animated){img.src=catReactionImages[reaction];img.alt=L(...catReactionNames[reaction]);}
   $('catThoughtText').textContent=text;
   $('catThoughtText').hidden=!text;
-  thought.className=`cat-thought ${reaction} ${animated?'growing-portrait':thoughtSide?'from-left':'from-right'}`;
+  thought.className=`cat-thought ${reaction} ${animated?'growing-portrait':reaction==='hunting'?'from-right':thoughtSide?'from-left':'from-right'}`;
   void thought.offsetWidth;thought.classList.add('show');
   thoughtTimer=setTimeout(()=>{thought.classList.remove('show');if(chefPortraitRaf)cancelAnimationFrame(chefPortraitRaf);chefPortraitRaf=0},4000);
 }
@@ -1086,10 +1087,11 @@ function roomEventPosition(active,x,y){
 }
 function renderRoomEventProgress(active=roomEventActive){
   if(!active)return;
-  const toy=$('roomEvent'),progress=toy.querySelector('.room-event-progress');
+  const toy=$('roomEvent'),progress=toy.querySelector('.room-event-progress'),prompt=toy.querySelector('.room-event-prompt');
   const name={yarn:L('Клубок','Yarn'),mouse:L('Мышь','Mouse'),slipper:L('Тапок','Slipper'),feather:L('Перо','Feather'),fish:L('Рыбка','Fish')}[active.event.id];
   toy.setAttribute('aria-label',active.event.taps>1?`${name} · ${active.taps}/${active.event.taps}`:L(`Поймать: ${name}`,`Catch: ${name}`));
   if(progress)progress.textContent=`${active.taps}/${active.event.taps}`;
+  if(prompt)prompt.textContent=active.event.taps>1?L('Поймай трижды','Catch 3 times'):L('Поймай!','Catch!');
   toy.dataset.progress=String(active.taps);
 }
 function cancelRoomEvent(){
@@ -1123,6 +1125,7 @@ function startRoomEvent(event){
   const active={event,taps:0,readyAt:0,expiresAt:Date.now()+ROOM_EVENT_LIFETIME,expiry:null,move:null,guard:0};roomEventActive=active;
   const toy=$('roomEvent');toy.dataset.event=event.id;toy.tabIndex=0;toy.removeAttribute('aria-hidden');
   const art=document.createElement('img');art.src=event.img;art.alt='';art.draggable=false;toy.append(art);
+  const prompt=document.createElement('span');prompt.className='room-event-prompt';prompt.setAttribute('aria-hidden','true');toy.append(prompt);
   if(event.taps>1){const badge=document.createElement('span');badge.className='room-event-progress';badge.setAttribute('aria-hidden','true');toy.append(badge)}
   if(event.id==='mouse'){
     const alternatives=ROOM_MOUSE_POSITIONS.map((_,i)=>i).filter(i=>i!==roomEventLastMouseIndex);
@@ -1157,8 +1160,12 @@ $('roomEvent').addEventListener('click',()=>{
     active.roll=(active.roll||0)+120*(dx<0?-1:1);toy.style.setProperty('--event-roll',`${active.roll}deg`);playSound(event.sound,.55);return;
   }
   // Claim exactly once, before effects/rendering (including keyboard/double-clicks).
-  const phrase=gameLanguage==='en'?event.enPhrase:event.phrase;cancelRoomEvent();
+  const phrase=gameLanguage==='en'?event.enPhrase:event.phrase;
+  const bounds=toy.getBoundingClientRect();cancelRoomEvent();
   const reward=Math.max(10,perClick()*12);state.food+=reward;state.total+=reward;
+  const float=document.createElement('span');float.className='floater room-event-reward';float.textContent=`+${format(reward)} 🐟`;
+  float.style.left=`${bounds.left+bounds.width/2}px`;float.style.top=`${bounds.top+bounds.height/2}px`;
+  $('floaters').append(float);setTimeout(()=>float.remove(),1500);
   if(event.id==='yarn'){
     // Sparse opt-in save field: old saves naturally have no completed yarn fact.
     if(!state.roomEventCompleted||typeof state.roomEventCompleted!=='object'||Array.isArray(state.roomEventCompleted))state.roomEventCompleted={};
@@ -2097,7 +2104,7 @@ EventDirector.helperSpeech=helperSpeech;
 // Closed review-only entry points: no public debug controls or new economy paths.
 if(testMode&&visualReview){
   const controls=document.createElement('div');controls.className='test-actions';
-  controls.innerHTML='<button data-room-review="yarn">Событие: Клубок</button><button data-room-review="mouse">Событие: Мышь</button><button data-room-review="feather">Событие: Перо</button><button data-room-review="slipper">Событие: Тапок</button><button data-helper-review="grandma">Реплика: Бабушка</button><button data-helper-review="chef">Реплика: Повар</button>';
+  controls.innerHTML='<button data-room-review="yarn">Событие: Клубок</button><button data-room-review="mouse">Событие: Мышь</button><button data-room-review="feather">Событие: Перо</button><button data-room-review="slipper">Событие: Тапок</button><button data-room-review="fish">Событие: Рыбка</button><button data-helper-review="grandma">Реплика: Бабушка</button><button data-helper-review="chef">Реплика: Повар</button>';
   $('testPanel').append(controls);
   controls.addEventListener('click',event=>{
     const room=event.target.closest('[data-room-review]'),helper=event.target.closest('[data-helper-review]');
