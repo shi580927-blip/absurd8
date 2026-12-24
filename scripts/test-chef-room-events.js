@@ -51,5 +51,14 @@ function harness({language='ru',random=.05}={}){
 {
  const h=harness();h.c.state.roomEventCompleted='bad legacy value';for(let i=0;i<2;i++){h.start('yarn');h.click();h.advance(240);h.click();h.advance(240);h.click()};assert.equal(h.c.state.roomEventCompleted.yarn,true);assert.equal(h.c.state.food,50+2*48);assert.equal(h.saveCount(),2);
 }
+// One claimed slipper grants the original reward before starting the scene.
+{
+ const h=harness();let starts=0;h.c.runChefAntic=id=>{assert.equal(id,'slippers');starts++;return true};
+ h.start('slipper');h.click();assert.equal(h.c.state.food,98);assert.equal(h.c.state.total,148);assert.equal(starts,1);assert.equal(h.saveCount(),1);assert.equal(h.thoughts.length,0);assert.equal(h.timers.size,0,'successful authored scene owns next room schedule');
+ h.click();assert.equal(h.c.state.food,98);assert.equal(starts,1);
+}
+{
+ const h=harness();h.c.runChefAntic=()=>false;h.start('slipper');h.click();assert.equal(h.c.state.food,98);assert.equal(h.thoughts.length,1);assert.equal(h.timers.size,1,'fallback restores usual schedule');
+}
 const css=fs.readFileSync(require('node:path').join(__dirname,'..','style.css'),'utf8');assert(css.includes('roomFeatherDrift'));assert(css.includes('room-event-progress'));assert(css.includes('prefers-reduced-motion:reduce'));
 console.log('PASS actual room events: initial cadence, weighted selection, 3-tap yarn and single reward/fact, mouse moves through three positions, one-tap fish/slipper/feather, EN copy, timeout and stale callback isolation, menu/major/pause/ad cancellation and resume.');

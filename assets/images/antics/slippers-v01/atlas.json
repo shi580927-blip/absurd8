@@ -1,0 +1,380 @@
+{
+  "name": "KS-slippers-v01",
+  "fps": 24,
+  "loop": false,
+  "size": {
+    "w": 3200,
+    "h": 3200
+  },
+  "frameSize": {
+    "w": 640,
+    "h": 640
+  },
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9
+  },
+  "image": "atlas.webp",
+  "frames": {
+    "open0": {
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "open1": {
+      "x": 640,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "open2": {
+      "x": 1280,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "open3": {
+      "x": 1920,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "open4": {
+      "x": 2560,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "open5": {
+      "x": 0,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "depart0": {
+      "x": 640,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "depart1": {
+      "x": 1280,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "depart2": {
+      "x": 1920,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "depart3": {
+      "x": 2560,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "depart4": {
+      "x": 0,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "depart5": {
+      "x": 640,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "return0": {
+      "x": 1280,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "return1": {
+      "x": 1920,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "return2": {
+      "x": 2560,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "return3": {
+      "x": 0,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "return4": {
+      "x": 640,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "return5": {
+      "x": 1280,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "settle0": {
+      "x": 1920,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "settle1": {
+      "x": 2560,
+      "y": 1920,
+      "w": 640,
+      "h": 640
+    },
+    "settle2": {
+      "x": 0,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "settle3": {
+      "x": 640,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "settle4": {
+      "x": 1280,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "settle5": {
+      "x": 1920,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    },
+    "empty": {
+      "x": 2560,
+      "y": 2560,
+      "w": 640,
+      "h": 640
+    }
+  },
+  "timeline": [
+    {
+      "frame": "open0",
+      "ticks": 20
+    },
+    {
+      "frame": "open1",
+      "ticks": 13
+    },
+    {
+      "frame": "open2",
+      "ticks": 9
+    },
+    {
+      "frame": "open3",
+      "ticks": 7
+    },
+    {
+      "frame": "open4",
+      "ticks": 6
+    },
+    {
+      "frame": "open5",
+      "ticks": 5
+    },
+    {
+      "frame": "depart0",
+      "ticks": 3
+    },
+    {
+      "frame": "depart1",
+      "ticks": 3
+    },
+    {
+      "frame": "depart2",
+      "ticks": 3
+    },
+    {
+      "frame": "depart3",
+      "ticks": 3
+    },
+    {
+      "frame": "depart4",
+      "ticks": 3
+    },
+    {
+      "frame": "depart5",
+      "ticks": 3
+    },
+    {
+      "frame": "depart0",
+      "ticks": 3
+    },
+    {
+      "frame": "depart1",
+      "ticks": 3
+    },
+    {
+      "frame": "depart2",
+      "ticks": 3
+    },
+    {
+      "frame": "depart3",
+      "ticks": 3
+    },
+    {
+      "frame": "depart4",
+      "ticks": 3
+    },
+    {
+      "frame": "depart5",
+      "ticks": 3
+    },
+    {
+      "frame": "depart0",
+      "ticks": 3
+    },
+    {
+      "frame": "depart1",
+      "ticks": 3
+    },
+    {
+      "frame": "depart2",
+      "ticks": 3
+    },
+    {
+      "frame": "depart3",
+      "ticks": 3
+    },
+    {
+      "frame": "depart4",
+      "ticks": 3
+    },
+    {
+      "frame": "depart5",
+      "ticks": 2
+    },
+    {
+      "frame": "empty",
+      "ticks": 39
+    },
+    {
+      "frame": "return0",
+      "ticks": 3
+    },
+    {
+      "frame": "return1",
+      "ticks": 3
+    },
+    {
+      "frame": "return2",
+      "ticks": 3
+    },
+    {
+      "frame": "return3",
+      "ticks": 3
+    },
+    {
+      "frame": "return4",
+      "ticks": 3
+    },
+    {
+      "frame": "return5",
+      "ticks": 3
+    },
+    {
+      "frame": "return0",
+      "ticks": 3
+    },
+    {
+      "frame": "return1",
+      "ticks": 3
+    },
+    {
+      "frame": "return2",
+      "ticks": 3
+    },
+    {
+      "frame": "return3",
+      "ticks": 3
+    },
+    {
+      "frame": "return4",
+      "ticks": 3
+    },
+    {
+      "frame": "return5",
+      "ticks": 3
+    },
+    {
+      "frame": "return0",
+      "ticks": 3
+    },
+    {
+      "frame": "return1",
+      "ticks": 3
+    },
+    {
+      "frame": "return2",
+      "ticks": 3
+    },
+    {
+      "frame": "return3",
+      "ticks": 3
+    },
+    {
+      "frame": "return4",
+      "ticks": 2
+    },
+    {
+      "frame": "settle0",
+      "ticks": 3
+    },
+    {
+      "frame": "settle1",
+      "ticks": 5
+    },
+    {
+      "frame": "settle2",
+      "ticks": 5
+    },
+    {
+      "frame": "settle3",
+      "ticks": 5
+    },
+    {
+      "frame": "settle3",
+      "ticks": 15
+    },
+    {
+      "frame": "settle4",
+      "ticks": 16
+    },
+    {
+      "frame": "settle5",
+      "ticks": 26
+    },
+    {
+      "frame": "settle4",
+      "ticks": 11
+    }
+  ],
+  "portrait": {
+    "image": "portrait.webp",
+    "startFrame": 220,
+    "text": {
+      "ru": "Подписал ваши тапки",
+      "en": "I signed your slippers"
+    }
+  }
+}

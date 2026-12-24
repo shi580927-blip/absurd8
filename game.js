@@ -185,9 +185,43 @@ const CARE_SCENE_WISHES={
 };
 const CARE_SCENE_INTERVAL=30*60*1000;
 const careWishDef=id=>Object.hasOwn(CARE_SCENE_WISHES,id)?CARE_SCENE_WISHES[id]:null;
-function careSceneUnlocked(id,allowMock=false){
-  const def=careWishDef(id);return !!def&&(!def.grandma||state.counts?.grandma>0)&&
-    (currentLevel()+1>=def.level||(allowMock&&testMode&&state.care.sceneWish?.mockLevelPass===true));
+function careSceneUnlocked(id,allowPass=false){
+  const def=careWishDef(id),wish=state.care.sceneWish,pass=wish?.earlyAccess;
+  const matching=wish?.scene===id&&wish?.id&&pass?.id===wish.id&&pass?.scene===id;
+  return !!def&&(!def.grandma||state.counts?.grandma>0)&&
+    (currentLevel()+1>=def.level||(allowPass&&wish?.scene===id&&(testMode?wish.mockLevelPass===true:!!matching)));
+}
+function careWishCanOfferEarlyAccess(wish=state.care.sceneWish){
+  const def=wish&&careWishDef(wish.scene);
+  return !!def&&!!wish.id&&!def.grandma&&!careSceneUnlocked(wish.scene,true);
+}
+function chooseFreeCareWish(){
+  const wish=state.care.sceneWish;
+  if(!careWishCanOfferEarlyAccess(wish)||adRequestPending)return false;
+  const id=Object.keys(CARE_SCENE_WISHES).find(scene=>scene!==wish.scene&&careSceneUnlocked(scene));
+  if(!id)return false;
+  const now=Date.now();state.care.sceneWish={id:`${now}:${id}:free`,scene:id,createdAt:now};
+  save();renderChefWish(true);return true;
+}
+function requestCareWishEarlyAccess(){
+  const wish=state.care.sceneWish;
+  if(!economyReady||!careWishCanOfferEarlyAccess(wish)||!chefAuthoredAssets[wish.scene]||adRequestPending||chefAnticRunning)return false;
+  const token={id:wish.id,scene:wish.scene};
+  if(testMode){wish.mockLevelPass=true;save();renderChefWish(true);return true}
+  if(!ysdk?.adv?.showRewardedVideo||Date.now()-lastAdWatch<AD_WATCH_COOLDOWN)return false;
+  confirmRewardedAction(L('Поиграть с Шефом раньше?','Play with Chef sooner?'),
+    L('Полный просмотр рекламы даст ранний доступ только к этому желанию. Забота начислится после сценки. Можно дождаться нужного уровня или выбрать другое бесплатное желание.',
+      'A complete ad grants early access to this wish only. Care is awarded after the scene. You can wait for the required level or choose another free wish.'),
+    ()=>{
+      if(!careWishCanOfferEarlyAccess()||state.care.sceneWish?.id!==token.id||state.care.sceneWish?.scene!==token.scene||!chefAuthoredAssets[token.scene])return;
+      showRewardedAction({event:'care_wish_early_access',sourcePanel:'care',onReward:()=>{
+        const current=state.care.sceneWish;
+        if(!current||current.id!==token.id||current.scene!==token.scene||!careWishCanOfferEarlyAccess(current))return false;
+        current.earlyAccess={id:token.id,scene:token.scene,earnedAt:Date.now()};
+        return true;
+      },success:L('Ранний доступ открыт. Теперь можно запустить сценку.','Early access is unlocked. You can now start the scene.')});
+    });
+  return true;
 }
 function offerCareSceneWish(now=Date.now(),returning=false){
   const c=state.care;
@@ -197,7 +231,11 @@ function offerCareSceneWish(now=Date.now(),returning=false){
   const eligible=Object.keys(CARE_SCENE_WISHES).filter(id=>careSceneUnlocked(id));
   let id='fur-rub';
   if(c.hunger<55&&eligible.includes('overfeed'))id='overfeed';
-  else if(!returning){const toys=eligible.filter(x=>x!=='overfeed'&&x!==c.lastSceneWish?.scene);if(toys.length)id=toys[Math.floor(Math.random()*toys.length)]}
+  else if(!returning){
+    const locked=Object.keys(CARE_SCENE_WISHES).filter(x=>!CARE_SCENE_WISHES[x].grandma&&!careSceneUnlocked(x));
+    if(c.lastSceneWish?.scene==='fur-rub'&&locked.length)id=locked.sort((a,b)=>CARE_SCENE_WISHES[a].level-CARE_SCENE_WISHES[b].level)[0];
+    else{const toys=eligible.filter(x=>x!=='overfeed'&&x!==c.lastSceneWish?.scene);if(toys.length)id=toys[Math.floor(Math.random()*toys.length)]}
+  }
   c.sceneWish={id:`${now}:${id}`,scene:id,createdAt:now};
   sceneWishView=true;
   return true;
@@ -225,21 +263,28 @@ function renderCareSceneWish(opened,markSeen){
   $('chefWishReward').querySelector('img').hidden=false;
   if(!def){sceneWishView=false;return}
   if(!sceneWishView)return;
-  const completed=!c.sceneWish,unlocked=careSceneUnlocked(wish.scene,true),ready=!!chefAuthoredAssets[wish.scene],canMock=testMode&&!completed&&!unlocked&&!def.grandma,cooling=!visualReview&&Date.now()<EventDirector.nextMajorAllowedAt;
+  const completed=!c.sceneWish,unlocked=careSceneUnlocked(wish.scene,true),ready=!!chefAuthoredAssets[wish.scene],earlyOffer=!completed&&careWishCanOfferEarlyAccess(wish),adCooldown=Math.max(0,AD_WATCH_COOLDOWN-(Date.now()-lastAdWatch)),canWatch=earlyOffer&&ready&&!adRequestPending&&!chefAnticRunning&&(testMode||!!ysdk?.adv?.showRewardedVideo&&adCooldown===0),cooling=!visualReview&&Date.now()<EventDirector.nextMajorAllowedAt;
   if(opened||markSeen)c.seenSceneWishId=wish.id;
   $('chefWishTitle').textContent=L('🐾 Желание заботы','🐾 Care Wish');
   $('chefWishImage').src='assets/images/ui/care/'+def.image;$('chefWishImage').alt=L(...def.title);
   $('chefWishQuote').textContent=L('«Минутка внимания для Шефа!»','“A minute of attention for Chef!”');
   $('chefWishName').textContent=L(...def.title);
-  $('chefWishTask').textContent=L('Бесплатно: досмотри сценку до конца.','Free: watch the scene to the end.');
+  $('chefWishTask').textContent=earlyOffer?L(`Бесплатно с уровня ${def.level}; ранний доступ по желанию.`,`Free from level ${def.level}; optional early access.`):L('Досмотри сценку до конца.','Watch the scene to the end.');
   $('chefWishProgress').textContent=completed?L('Выполнено · 1/1','Completed · 1/1'):L('Прогресс: 0/1','Progress: 0/1');
   $('chefWishProgress').classList.toggle('completed',completed);
   $('chefWishReward').hidden=false;$('chefWishReward').querySelector('img').hidden=true;
   const stat=def.key==='mood'?L('настроение','mood'):L('сытость','fullness');
   $('chefWishReward').querySelector('b').textContent=completed?L(`Получено: ${stat} +${wish.gain}`,`Received: ${stat} +${wish.gain}`):L(`Награда: ${stat} до +${def.points}`,`Reward: ${stat} up to +${def.points}`);
-  $('wishFood').hidden=completed;$('wishFood').disabled=!unlocked||!ready||chefAnticRunning||cooling;$('wishFood').textContent=L(...def.action);
-  mock.hidden=!canMock;mock.textContent=L('Тест: имитация рекламы','Test: mock ad');
-  $('chefWishHint').textContent=completed?L('Новое желание появится позже.','A new wish will appear later.'):!unlocked?(def.grandma?L('Сначала пригласи бабушку.','Hire Grandma first.'):L(`Бесплатно с уровня ${def.level}.`,`Free from level ${def.level}.`)):!ready?(chefAuthoredLoadState[wish.scene]==='failed'?L('Не удалось загрузить сценку. Обнови страницу.','The scene could not load. Reload the page.'):L('Сценка загружается…','Scene loading…')):cooling?L('Шеф немного отдыхает.','Chef is taking a short break.'):L('Ни рыбов, ни рекламы не требуется.','No fish or ads required.');
+  $('wishFood').hidden=completed;$('wishFood').disabled=earlyOffer?adRequestPending:!unlocked||!ready||chefAnticRunning||cooling||adRequestPending;$('wishFood').textContent=earlyOffer?L('Другое бесплатное желание','Another free wish'):L(...def.action);
+  mock.hidden=!earlyOffer;mock.disabled=!canWatch;mock.textContent=testMode?L('Тест: имитация рекламы','Test: mock ad'):L('Ранний доступ за рекламу','Watch ad for early access');
+  $('chefWishHint').textContent=completed?L('Новое желание появится позже.','A new wish will appear later.'):
+    earlyOffer?(!ready?L('Сценка ещё загружается. Можно выбрать бесплатное желание.','The scene is loading. You can choose a free wish.'):
+      !testMode&&!ysdk?.adv?.showRewardedVideo?L('Реклама недоступна на этой площадке. Бесплатный путь остаётся.','Ads are unavailable here. The free route remains.'):
+      !testMode&&adCooldown>0?L(`Реклама через ${Math.ceil(adCooldown/1000)} сек. Бесплатный путь остаётся.`,`Ad in ${Math.ceil(adCooldown/1000)} sec. The free route remains.`):
+      L('Реклама необязательна. Можно дождаться уровня.','Ads are optional. You can wait for the level.')):
+    !unlocked?L('Сначала пригласи бабушку.','Hire Grandma first.'):
+    !ready?(chefAuthoredLoadState[wish.scene]==='failed'?L('Не удалось загрузить сценку. Обнови страницу.','The scene could not load. Reload the page.'):L('Сценка загружается…','Scene loading…')):
+    cooling?L('Шеф немного отдыхает.','Chef is taking a short break.'):L('Ни рыбов, ни рекламы не требуется.','No fish or ads required.');
 }
 const WISH_REWARD=5000;
 function rememberCompletedWish(){if(!state.treatWish)return;if(!state.treatWish.rewarded){state.food+=WISH_REWARD;state.total+=WISH_REWARD;state.treatWish.rewarded=true}state.lastCompletedTreatWish={...state.treatWish,completed:true}}
@@ -417,7 +462,8 @@ const EventDirector={
   },
   busy(except=null){this.cleanup();return !!this.major&&this.major!==except},
   uiBusy(sourcePanel=null){
-    const selector=sourcePanel==='foodShop'?'.shop.open:not(#foodShop),.reward-confirm.show,.level-celebration.show,.game.layout-mode':
+    const permitted=sourcePanel==='foodShop'||sourcePanel==='care';
+    const selector=permitted?`.shop.open:not(#${sourcePanel}),.reward-confirm.show,.level-celebration.show,.game.layout-mode`:
       '.shop.open,.reward-confirm.show,.level-celebration.show,.game.layout-mode';
     return !!document.querySelector(selector);
   },
@@ -454,7 +500,7 @@ if(chefTailV05)chefTailV05.load().then(assets=>{chefTailV05Assets=assets}).catch
 const chefAuthored=window.ChefAuthoredScenes||null,chefAuthoredAssets=Object.create(null),chefAuthoredLoadState=Object.create(null);
 let chefAuthoredWaitingId=null,chefFurPurr=null;
 // The production fallback remains available; explicit review waits for the authored artwork.
-for(const id of ['yarn','vase','overfeed','fur-rub','chair','butterfly']){
+for(const id of ['yarn','vase','overfeed','fur-rub','chair','butterfly','slippers']){
   chefAuthoredLoadState[id]=chefAuthored?'loading':'failed';
   if(chefAuthored)chefAuthored.load(id).then(assets=>{chefAuthoredAssets[id]=assets;chefAuthoredLoadState[id]='ready';refreshChefAuthoredReviewStatus(id)}).catch(()=>{chefAuthoredLoadState[id]='failed';refreshChefAuthoredReviewStatus(id)});
 }
@@ -914,8 +960,8 @@ $('openAwards').addEventListener('click',()=>showPanel('awards','openAwards'));
 $('closeAwards').addEventListener('click',()=>showPanel(null,'openFeed'));
 $('openCare').addEventListener('click',()=>{showPanel('care');renderChefWish(true);save()});
 $('wishTab').addEventListener('click',()=>{sceneWishView=!sceneWishView;renderChefWish(true);save()});
-$('wishMockAd').addEventListener('click',()=>{const wish=state.care.sceneWish,def=wish&&careWishDef(wish.scene);if(!testMode||!def||def.grandma||careSceneUnlocked(wish.scene,true))return;wish.mockLevelPass=true;save();renderChefWish(true)});
-$('wishFood').addEventListener('click',()=>{if(sceneWishView&&(state.care.sceneWish||state.care.lastSceneWish)){if(!startCareSceneWish())$('chefWishHint').textContent=L('Шеф пока занят. Попробуй чуть позже.','Chef is busy for now. Try again shortly.');return}const index=state.treatWish?.index;showPanel('foodShop','openFeed');if(Number.isInteger(index))requestAnimationFrame(()=>requestAnimationFrame(()=>focusWishedFood(index)))});
+$('wishMockAd').addEventListener('click',requestCareWishEarlyAccess);
+$('wishFood').addEventListener('click',()=>{if(sceneWishView&&(state.care.sceneWish||state.care.lastSceneWish)){if(careWishCanOfferEarlyAccess()){chooseFreeCareWish();return}if(!startCareSceneWish())$('chefWishHint').textContent=L('Шеф пока занят. Попробуй чуть позже.','Chef is busy for now. Try again shortly.');return}const index=state.treatWish?.index;showPanel('foodShop','openFeed');if(Number.isInteger(index))requestAnimationFrame(()=>requestAnimationFrame(()=>focusWishedFood(index)))});
 $('closeCare').addEventListener('click',()=>showPanel(null,'openFeed'));
 function renderSettings(){const music=$('toggleMusic'),effects=$('toggleEffects');music.classList.toggle('enabled',state.music);effects.classList.toggle('enabled',state.sfx);music.querySelector('strong').textContent=state.music?L('ВКЛ','ON'):L('ВЫКЛ','OFF');effects.querySelector('strong').textContent=state.sfx?L('ВКЛ','ON'):L('ВЫКЛ','OFF')}
 $('openSettings').addEventListener('click',()=>{showPanel('settings');renderSettings()});
@@ -991,13 +1037,13 @@ function showRewardedAction({event,onReward,success,sourcePanel=null}){
   // Reserve before calling SDK, including the wait before onOpen.
   if(!EventDirector.begin('ad'))return;
   adRequestPending=true;
-  const restoreFood=sourcePanel==='foodShop'&&$('foodShop').classList.contains('open');
-  if(restoreFood){$('foodShop').classList.remove('open');$('foodShop').setAttribute('aria-hidden','true');document.querySelector('.game').classList.remove('menu-open')}
+  const restorePanel=(sourcePanel==='foodShop'||sourcePanel==='care')&&$(sourcePanel).classList.contains('open')?sourcePanel:null;
+  if(restorePanel){$(restorePanel).classList.remove('open');$(restorePanel).setAttribute('aria-hidden','true');document.querySelector('.game').classList.remove('menu-open')}
   pauseGameForAd();trackEvent(`${event}_clicked`);renderAd();
-  let rewarded=false,settled=false;
+  let rewarded=false,settled=false,rewardHandled=false;
   const settle=(failed=false)=>{
     if(settled)return;settled=true;adRequestPending=false;
-    if(restoreFood){$('foodShop').classList.add('open');$('foodShop').setAttribute('aria-hidden','false');document.querySelector('.game').classList.add('menu-open')}
+    if(restorePanel){$(restorePanel).classList.add('open');$(restorePanel).setAttribute('aria-hidden','false');document.querySelector('.game').classList.add('menu-open')}
     resumeGameAfterAd();
     if(failed)playSound('error');else if(rewarded)playSound('reward');
     const message=failed?L('Сейчас реклама недоступна. Попробуйте немного позже.','Ads are unavailable right now. Please try again later.'):
@@ -1007,7 +1053,7 @@ function showRewardedAction({event,onReward,success,sourcePanel=null}){
   try{
     const result=ysdk.adv.showRewardedVideo({callbacks:{
       onOpen:()=>{if(settled)return;lastAdWatch=Date.now();try{localStorage.setItem('absurd8-last-ad-watch',String(lastAdWatch))}catch(error){};$('adStatus').textContent=L('Просмотр начался. Награда будет выдана после завершения.','Video started. The reward will be granted after completion.')},
-      onRewarded:()=>{if(settled||rewarded)return;syncPausedTimers();rewarded=true;onReward();trackEvent(`${event}_rewarded`);save()},
+      onRewarded:()=>{if(settled||rewardHandled)return;rewardHandled=true;syncPausedTimers();rewarded=onReward()!==false;if(rewarded){trackEvent(`${event}_rewarded`);save()}},
       onClose:()=>settle(),onError:()=>settle(true)
     }});
     result?.catch?.(()=>settle(true));
@@ -1025,7 +1071,7 @@ const ROOM_MOUSE_POSITIONS=[[20,50],[76,42],[61,64]];
 const roomEvents=[
   {id:'yarn',weight:3,taps:3,img:'assets/images/events/yarn.png',sound:'toy-yarn',phrase:'Клубок обезврежен. Он слишком много знал.',enPhrase:'The yarn has been neutralized. It knew too much.'},
   {id:'mouse',weight:3,taps:1,img:'assets/images/events/mouse.png',sound:'toy-mouse',phrase:'Мышь внесла добровольный взнос и скрылась.',enPhrase:'The mouse made a voluntary contribution and vanished.'},
-  {id:'slipper',weight:1,taps:1,img:'assets/images/events/slipper.png',sound:'toy-slipper',phrase:'Пойду искать тапки. Меня посетило вдохновение.',enPhrase:'I am off to find your slippers. Inspiration has struck.'},
+  {id:'slipper',weight:1,taps:1,img:'assets/images/events/slipper.png',sound:'toy-slipper',phrase:'Пойду искать тапки. Меня посетило вдохновение',enPhrase:'I am off to find your slippers. Inspiration has struck.'},
   {id:'feather',weight:3,taps:1,img:'assets/images/events/feather-v2.png',sound:'toy-feather',phrase:'Перо поймано. Шеф утверждает, что это была охота.',enPhrase:'Feather captured. Chef insists it was a hunt.'},
   {id:'fish',weight:3,taps:1,img:'assets/images/events/fish.png',sound:'toy-fish',phrase:'Рыбка сама пришла устраиваться на работу.',enPhrase:'The fish reported for duty on its own.'}
 ];
@@ -1119,13 +1165,25 @@ $('roomEvent').addEventListener('click',()=>{
     if(state.roomEventCompleted.yarn!==true)state.roomEventCompleted.yarn=true;
   }
   playSound(event.sound,.9);if(Math.random()<.45)playSound(Math.random()<.5?'cat-happy-2':'cat-soft',.68);
-  $('phrase').textContent=phrase;if(!gameIsPaused()&&EventDirector.canRunIdle())showCatThought('hunting',phrase);
+  $('phrase').textContent=phrase;
+  // The room slipper remains the only fish reward. A successful claim can start
+  // the authored antic, subject to the existing major-event cooldown. The old
+  // localized thought remains available if the scene is not yet ready/cooling.
+  if(event.id==='slipper'&&typeof runChefAntic==='function'&&runChefAntic('slippers')){
+    save();render();return;
+  }
+  if(!gameIsPaused()&&EventDirector.canRunIdle())showCatThought('hunting',phrase);
   save();render();scheduleRoomEvent();
 });
 $('roomEvent').addEventListener('contextmenu',e=>e.preventDefault());
 function pauseGameForAd(){EventDirector.begin('ad');adPlaying=true;stopGameplay();stopAllSounds()}
 function resumeGameAfterAd(){if(!adPlaying)return;adPlaying=false;EventDirector.end('ad');if(!document.querySelector('.shop.open'))startGameplay();ensureMusic();scheduleRoomEvent()}
 const chefAntics={
+  slippers:{
+    enabled:true,minLevel:1,eventOnly:true,type:'authored-scene',
+    phrase:['Пойду искать тапки. Меня посетило вдохновение','I am off to find your slippers. Inspiration has struck.'],
+    closing:['Подписал ваши тапки','I signed your slippers']
+  },
   'fur-rub':{
     enabled:true,minLevel:1,type:'authored-scene',
     phrase:['Шеф проявляет нежность.','Chef is showing affection.'],
@@ -1287,13 +1345,13 @@ function showChefAnticSequence(){
 function hideChefAnticSequence(){
   const canvas=$('chefAnticCanvas');
   cancelAnimationFrame(chefAnticRaf);chefAnticRaf=0;
-  document.querySelector('.game')?.classList.remove('chef-antic-sequence');
+  document.querySelector('.game')?.classList.remove('chef-antic-sequence','chef-slippers-away');
   canvas?.classList.remove('show');
   canvas?.setAttribute('aria-hidden','true');
   document.querySelector('.game')?.classList.remove('chef-butterfly','chef-prop-scene','chef-tail-v05','chef-authored-scene');
   hideChefTailV05Portrait();
   hideChefAuthoredPortrait();
-  if(canvas){delete canvas.dataset.butterflyPhase;delete canvas.dataset.propPhase;delete canvas.dataset.tailFrame;delete canvas.dataset.authoredScene;delete canvas.dataset.authoredFrame;}
+  if(canvas){delete canvas.dataset.butterflyPhase;delete canvas.dataset.propPhase;delete canvas.dataset.tailFrame;delete canvas.dataset.authoredScene;delete canvas.dataset.authoredFrame;delete canvas.dataset.slippersPhase;}
   clearChefAnticCanvas();
 }
 function chefButterflyReady(){
@@ -1548,7 +1606,7 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
   const canvas=$('chefAnticCanvas'),ctx=canvas?.getContext('2d');
   if(!assets||!canvas||!ctx){finishChefAntic(id,true,assets);return}
   const reduced=!(visualReview&&manualReview)&&!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const clock=chefAuthored.clock(assets.timeline,reduced),fur=id==='fur-rub',cue=createChefSceneCuePlayer(id,assets.timeline,reduced);
+  const clock=chefAuthored.clock(assets.timeline,reduced),fur=id==='fur-rub',slippers=id==='slippers',cue=createChefSceneCuePlayer(id,assets.timeline,reduced);
   if(fur){stopChefFurPurr();chefFurPurr=playSound('cat-purr-15',.72,assets.timeline.duration)||null;}
   document.querySelector('.game').classList.add('chef-authored-scene');canvas.dataset.authoredScene=id;
   let portraitShown=false;
@@ -1566,7 +1624,16 @@ function playChefAuthoredScene(id,assets,{manualReview=false}={}){
     const testPanel=fur&&visualReview?$('testPanel'):null;
     const menuLeft=testPanel&&!testPanel.hidden&&!testPanel.classList.contains('compact')?Math.max(0,Math.min(w*.26,testPanel.getBoundingClientRect().right-rect.left+6||0)):0;
     const x=fur?menuLeft+chefFurTravel(w-menuLeft,dw,time.elapsed,assets.timeline.duration):Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left)),floor=fur?h*.98:Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
-    ctx.drawImage(assets.atlas,frame.x,frame.y,frame.w,frame.h,x-assets.timeline.anchor.x*dw,floor-assets.timeline.anchor.y*dh,dw,dh);canvas.dataset.authoredFrame=shot.key;cue(shot.tick);
+    if(slippers){
+      const motion=chefAuthored.slippersTravel(shot.tick,w,dw,x,reduced);
+      document.querySelector('.game').classList.toggle('chef-slippers-away',!motion.opening);
+      canvas.dataset.slippersPhase=motion.phase;
+      if(motion.visible){
+        ctx.save();ctx.translate(motion.x,floor);if(motion.flip)ctx.scale(-1,1);
+        ctx.drawImage(assets.atlas,frame.x,frame.y,frame.w,frame.h,-assets.timeline.anchor.x*dw,-assets.timeline.anchor.y*dh,dw,dh);ctx.restore();
+      }
+    }else ctx.drawImage(assets.atlas,frame.x,frame.y,frame.w,frame.h,x-assets.timeline.anchor.x*dw,floor-assets.timeline.anchor.y*dh,dw,dh);
+    canvas.dataset.authoredFrame=shot.key;cue(shot.tick);
     if(fur)drawChefFurStrands(ctx,w,h,time.elapsed,assets.timeline.duration);
     if(shot.portrait){
       if(!portraitShown){showChefAuthoredPortrait(assets);portraitShown=true}
@@ -1651,7 +1718,7 @@ function finishChefAntic(id,cancelled=false,authored=null){
   scheduleChefAntic();
 }
 function chefAuthoredReviewStatus(id,manualReview){
-  if(!(visualReview&&manualReview)||!['yarn','vase','overfeed','fur-rub','chair','butterfly'].includes(id)||chefAuthoredAssets[id])return '';
+  if(!(visualReview&&manualReview)||!['yarn','vase','overfeed','fur-rub','chair','butterfly','slippers'].includes(id)||chefAuthoredAssets[id])return '';
   return chefAuthoredLoadState[id]==='loading'?L('Новая анимация загружается… Нажми ещё раз после загрузки.','The new animation is loading… Try again once it is ready.'):
     L('Не удалось загрузить новую анимацию. Обнови страницу и попробуй снова.','The new animation could not load. Reload the page and try again.');
 }
@@ -1723,7 +1790,7 @@ function availableChefAntics(){
   const level=currentLevel()+1;
   return Object.keys(chefAntics).filter(id=>{
     const antic=chefAntics[id];
-    return antic.enabled!==false&&!antic.reviewOnly&&level>=(antic.minLevel||1)&&(id!=='overfeed'||state.counts?.grandma>0)&&(antic.type!=='authored-scene'||!!chefAuthoredAssets[id])&&(!antic.frames||chefAnticAtlasReady)&&(antic.type!=='butterfly'||!!chefAuthoredAssets[id]||chefButterflyReady())&&(antic.type!=='prop-scene'||!!chefAuthoredAssets[id]||chefPropSceneReady())&&(antic.type!=='tail-v05'||!!chefTailV05Assets)
+    return antic.enabled!==false&&!antic.reviewOnly&&!antic.eventOnly&&level>=(antic.minLevel||1)&&(id!=='overfeed'||state.counts?.grandma>0)&&(antic.type!=='authored-scene'||!!chefAuthoredAssets[id])&&(!antic.frames||chefAnticAtlasReady)&&(antic.type!=='butterfly'||!!chefAuthoredAssets[id]||chefButterflyReady())&&(antic.type!=='prop-scene'||!!chefAuthoredAssets[id]||chefPropSceneReady())&&(antic.type!=='tail-v05'||!!chefTailV05Assets)
   })
 }
 function pickChefAntic(){
@@ -1797,7 +1864,8 @@ const helperLayoutRoomDefaults={
 };
 const helperLayoutKey=()=>`absurd8-helper-layout-v18-landscape-room-${activeRoomStage+1}`;
 function helperLayoutDefaults(){return helperLayoutRoomDefaults[activeRoomStage]||helperLayoutRoomDefaults[0]}
-function readHelperLayout(){const defaults=helperLayoutDefaults();try{return {...defaults,...JSON.parse(localStorage.getItem(helperLayoutKey())||'{}')}}catch(e){return {...defaults}}}
+function helperLayoutOverridesEnabled(){return testMode||layoutOverridesEnabled()}
+function readHelperLayout(){const defaults=helperLayoutDefaults();if(!helperLayoutOverridesEnabled())return {...defaults};try{return {...defaults,...JSON.parse(localStorage.getItem(helperLayoutKey())||'{}')}}catch(e){return {...defaults}}}
 const helperStageRoomLayouts={
   0:{
     grandmaHelper:{
@@ -1823,6 +1891,7 @@ const helperStageRoomLayouts={
 const helperStageLayoutKey=()=>`absurd8-helper-stage-layout-v19-landscape-room-${activeRoomStage+1}`;
 function readHelperStageLayouts(){
   const defaults=helperStageRoomLayouts[activeRoomStage]||{};
+  if(!helperLayoutOverridesEnabled())return Object.fromEntries(Object.entries(defaults).map(([id,stages])=>[id,{...stages}]));
   try{
     const saved=JSON.parse(localStorage.getItem(helperStageLayoutKey())||'{}');
     const merged={};
@@ -1867,7 +1936,7 @@ $('copyLayout').addEventListener('click',async()=>{const roomPositions=readLayou
 $('resetLayout').addEventListener('click',()=>{localStorage.removeItem(layoutKey());localStorage.removeItem(helperLayoutKey());localStorage.removeItem(helperStageLayoutKey());layoutItems.forEach(item=>{['left','top','right','bottom','width','height','z-index','visibility'].forEach(prop=>item.style.removeProperty(prop));['--layout-x','--layout-y','--layout-scale'].forEach(prop=>item.style.removeProperty(prop))});applyLayout();selectLayoutItem(layoutItems[0]);$('layoutStatus').textContent='возвращена стандартная расстановка'});
 function testDishReaction(refuse){showPanel(null,'openFeed');const cat=$('cat'),bowl=$('bowl'),message=refuse?'Шеф демонстративно отвернулся. Блюдо осталось на месте, рыбов не списано.':'Шеф принял блюдо. Ковёр официально получил статус ресторана.';cat.classList.add(refuse?'refuses':'feasting');bowl.classList.add(refuse?'refused':'served');playSound(refuse?'cat-soft':'cat-happy',.7);previousThoughtMessage=message;$('phrase').textContent=message;showCatThought(refuse?'fussy':'happy',refuse?(Math.random()<.22?'Ой, бабочка… Шеф уже забыл, что заказывал.':'Шеф передумал. Унесите это немедленно.'):'Котик доволен. Можно продолжать обслуживание.');setTimeout(()=>{cat.classList.remove('refuses','feasting');bowl.classList.remove('refused','served')},900)}
 function testBuffetStage(key,stage){const index=carpetFood.findIndex(treat=>treat.buffetKey===key),treat=carpetFood[index];if(!treat)return;carpetFood.forEach((item,itemIndex)=>{if(item.buffet&&itemIndex!==index)state.treatUntil[itemIndex]=0});state.treatUntil[index]=Date.now()+treat.minutes*60000;const [halfAt,emptyAt]=treat.stageClicks;state.buffetClicks[index]=stage==='empty'?emptyAt:stage==='half'?halfAt:0;$('phrase').textContent=L(`${itemName(treat)}: ${stage==='empty'?'пустой этап':stage==='half'?'половина':'полная подача'}.`,`${itemName(treat)}: ${stage} stage.`);render(true)}
-function initTestMode(){if(!testMode)return;const panel=$('testPanel'),select=$('testLevel');panel.hidden=false;const stages=document.createElement('div');stages.className='test-actions';stages.innerHTML=carpetFood.filter(t=>t.stageAssets).map(t=>['full','half','empty'].map(stage=>`<button data-buffet="${t.buffetKey}" data-stage="${stage}">${itemName(t)}: ${stage==='full'?L('полное','full'):stage==='half'?L('половина','half'):L('пустое','empty')}</button>`).join('')).join('');panel.append(stages);const anticActions=document.createElement('div');anticActions.className='test-actions';const anticLabels={'fur-rub':'Шерсть','sleep':'Сон','groom':'Вылизывание','butterfly':'Бабочка','yarn':'Клубок','vase':'Ваза','tail':'Хвост','sing':'Пение','chair':'Кресло',...(visualReview?{overfeed:'Переедание'}:{})};anticActions.innerHTML=Object.entries(anticLabels).filter(([id])=>chefAntics[id]?.enabled!==false&&(!chefAntics[id]?.reviewOnly||visualReview)).map(([id,label])=>`<button data-antic="${id}">Выходка: ${label}</button>`).join('');if(visualReview){const reviewStatus=document.createElement('p');reviewStatus.id='reviewSceneStatus';reviewStatus.setAttribute('role','status');reviewStatus.textContent=L('Сценки для просмотра','Scenes to preview');panel.firstElementChild.after(reviewStatus,anticActions)}else panel.append(anticActions);const helperActions=document.createElement('div');helperActions.className='test-actions';helperActions.innerHTML='<button data-helper-step="grandma" data-delta="-1">← Бабушки</button><button data-helper-step="grandma" data-delta="1">Бабушки →</button><button data-helper-step="mouse" data-delta="-1">← Мыши</button><button data-helper-step="mouse" data-delta="1">Мыши →</button><button data-helper-step="delivery" data-delta="-1">← Доставка</button><button data-helper-step="delivery" data-delta="1">Доставка →</button>';panel.append(helperActions);const fishActions=document.createElement('div');fishActions.className='test-actions';fishActions.innerHTML='<button data-test-fish="10000">+10 000 рыбов</button><button data-test-fish="100000">+100 000 рыбов</button>';panel.append(fishActions);select.innerHTML=levels.map((level,index)=>`<option value="${index}">${index+1} · ${level.name}</option>`).join('');select.value=String(currentLevel());$('testClose').addEventListener('click',()=>panel.classList.toggle('compact'));panel.addEventListener('click',e=>{const buffetButton=e.target.closest('[data-buffet]');if(buffetButton){testBuffetStage(buffetButton.dataset.buffet,buffetButton.dataset.stage);save();return}const anticButton=e.target.closest('[data-antic]');if(anticButton){const started=runChefAntic(anticButton.dataset.antic,{manualReview:visualReview}),status=$('reviewSceneStatus');if(status)status.textContent=started?L('Сценка запущена','Scene started'):chefAnticRunning?L('Дождись конца текущей сценки','Wait for the current scene to finish'):(chefAuthoredReviewStatus(anticButton.dataset.antic,visualReview)||L('Сценка пока недоступна: проверь загрузку и закрой меню','Scene not ready: check loading and close menus'));return}const helperStep=e.target.closest('[data-helper-step]');if(helperStep){stepHelperStageForTest(helperStep.dataset.helperStep,Number(helperStep.dataset.delta)||1);return}const fishButton=e.target.closest('[data-test-fish]');if(fishButton){const amount=Number(fishButton.dataset.testFish)||0;state.food+=amount;state.total+=amount;$('phrase').textContent=`Тест: +${format(amount)} рыбов.`;render(true);save();return}const action=e.target.closest('[data-test]')?.dataset.test;if(!action)return;const selected=+select.value,now=Date.now();if(action==='set-level'){state.total=levels[selected].at;state.food=Math.max(state.food,levels[selected].at);renderedLevel=selected;render(true)}if(action==='next-level'){const next=Math.min(levels.length-1,currentLevel()+1);state.total=levels[next].at;state.food=Math.max(state.food,levels[next].at);render(true);select.value=String(next)}if(action==='fish'){const amount=1000;state.food+=amount;state.total+=amount;$('phrase').textContent='Тест: +1 000 рыбов.';render(true)}if(action==='reward'){const award=achievements.find(item=>!state.earnedAchievements.includes(item.name))||achievements.at(-1);achievementQueue.push(award);showNextAchievement()}if(action==='items'){upgrades.forEach(item=>{state.counts[item.id]=Math.max(1,state.counts[item.id]);state.helperUntil[item.id]=now+15*60000});render(true)}if(action==='end-items'){state.helperUntil={};render(true)}if(action==='dishes'){state.adTreatUnlocks=carpetFood.map((_,index)=>index);state.food=Math.max(state.food,carpetFood.reduce((sum,item)=>sum+treatPrice(item),0));$('phrase').textContent=L('Все блюда открыты для последовательной проверки.','All dishes are unlocked for sequential testing.');render(true)}if(action==='end-dishes'){state.treatUntil={};render(true)}if(action==='accept')testDishReaction(false);if(action==='refuse')testDishReaction(true);if(action==='ad-success'){const reward=adRewardAmount();state.food+=reward;state.total+=reward;state.adBonusUntil=now+5*60000;playSound('reward');$('phrase').textContent=`Тест рекламы: начислено ${format(reward)} рыбов, доход ×3 на 5 минут.`;render(true)}if(action==='ad-cancel'){$('phrase').textContent='Тест рекламы: ролик закрыт, награда не начислена.';playSound('error',.45)}if(action==='reset'){localStorage.removeItem(saveKey);location.reload()}save()})}
+function initTestMode(){if(!testMode)return;const panel=$('testPanel'),select=$('testLevel');panel.hidden=false;const stages=document.createElement('div');stages.className='test-actions';stages.innerHTML=carpetFood.filter(t=>t.stageAssets).map(t=>['full','half','empty'].map(stage=>`<button data-buffet="${t.buffetKey}" data-stage="${stage}">${itemName(t)}: ${stage==='full'?L('полное','full'):stage==='half'?L('половина','half'):L('пустое','empty')}</button>`).join('')).join('');panel.append(stages);const anticActions=document.createElement('div');anticActions.className='test-actions';const anticLabels={'fur-rub':'Шерсть','sleep':'Сон','groom':'Вылизывание','butterfly':'Бабочка','yarn':'Клубок','vase':'Ваза','tail':'Хвост','slippers':'Тапки','sing':'Пение','chair':'Кресло',...(visualReview?{overfeed:'Переедание'}:{})};anticActions.innerHTML=Object.entries(anticLabels).filter(([id])=>chefAntics[id]?.enabled!==false&&(!chefAntics[id]?.reviewOnly||visualReview)).map(([id,label])=>`<button data-antic="${id}">Выходка: ${label}</button>`).join('');if(visualReview){const reviewStatus=document.createElement('p');reviewStatus.id='reviewSceneStatus';reviewStatus.setAttribute('role','status');reviewStatus.textContent=L('Сценки для просмотра','Scenes to preview');panel.firstElementChild.after(reviewStatus,anticActions)}else panel.append(anticActions);const helperActions=document.createElement('div');helperActions.className='test-actions';helperActions.innerHTML='<button data-helper-step="grandma" data-delta="-1">← Бабушки</button><button data-helper-step="grandma" data-delta="1">Бабушки →</button><button data-helper-step="mouse" data-delta="-1">← Мыши</button><button data-helper-step="mouse" data-delta="1">Мыши →</button><button data-helper-step="delivery" data-delta="-1">← Доставка</button><button data-helper-step="delivery" data-delta="1">Доставка →</button>';panel.append(helperActions);const fishActions=document.createElement('div');fishActions.className='test-actions';fishActions.innerHTML='<button data-test-fish="10000">+10 000 рыбов</button><button data-test-fish="100000">+100 000 рыбов</button>';panel.append(fishActions);select.innerHTML=levels.map((level,index)=>`<option value="${index}">${index+1} · ${level.name}</option>`).join('');select.value=String(currentLevel());$('testClose').addEventListener('click',()=>panel.classList.toggle('compact'));panel.addEventListener('click',e=>{const buffetButton=e.target.closest('[data-buffet]');if(buffetButton){testBuffetStage(buffetButton.dataset.buffet,buffetButton.dataset.stage);save();return}const anticButton=e.target.closest('[data-antic]');if(anticButton){const started=runChefAntic(anticButton.dataset.antic,{manualReview:visualReview}),status=$('reviewSceneStatus');if(status)status.textContent=started?L('Сценка запущена','Scene started'):chefAnticRunning?L('Дождись конца текущей сценки','Wait for the current scene to finish'):(chefAuthoredReviewStatus(anticButton.dataset.antic,visualReview)||L('Сценка пока недоступна: проверь загрузку и закрой меню','Scene not ready: check loading and close menus'));return}const helperStep=e.target.closest('[data-helper-step]');if(helperStep){stepHelperStageForTest(helperStep.dataset.helperStep,Number(helperStep.dataset.delta)||1);return}const fishButton=e.target.closest('[data-test-fish]');if(fishButton){const amount=Number(fishButton.dataset.testFish)||0;state.food+=amount;state.total+=amount;$('phrase').textContent=`Тест: +${format(amount)} рыбов.`;render(true);save();return}const action=e.target.closest('[data-test]')?.dataset.test;if(!action)return;const selected=+select.value,now=Date.now();if(action==='set-level'){state.total=levels[selected].at;state.food=Math.max(state.food,levels[selected].at);renderedLevel=selected;render(true)}if(action==='next-level'){const next=Math.min(levels.length-1,currentLevel()+1);state.total=levels[next].at;state.food=Math.max(state.food,levels[next].at);render(true);select.value=String(next)}if(action==='fish'){const amount=1000;state.food+=amount;state.total+=amount;$('phrase').textContent='Тест: +1 000 рыбов.';render(true)}if(action==='reward'){const award=achievements.find(item=>!state.earnedAchievements.includes(item.name))||achievements.at(-1);achievementQueue.push(award);showNextAchievement()}if(action==='items'){upgrades.forEach(item=>{state.counts[item.id]=Math.max(1,state.counts[item.id]);state.helperUntil[item.id]=now+15*60000});render(true)}if(action==='end-items'){state.helperUntil={};render(true)}if(action==='dishes'){state.adTreatUnlocks=carpetFood.map((_,index)=>index);state.food=Math.max(state.food,carpetFood.reduce((sum,item)=>sum+treatPrice(item),0));$('phrase').textContent=L('Все блюда открыты для последовательной проверки.','All dishes are unlocked for sequential testing.');render(true)}if(action==='end-dishes'){state.treatUntil={};render(true)}if(action==='accept')testDishReaction(false);if(action==='refuse')testDishReaction(true);if(action==='ad-success'){const reward=adRewardAmount();state.food+=reward;state.total+=reward;state.adBonusUntil=now+5*60000;playSound('reward');$('phrase').textContent=`Тест рекламы: начислено ${format(reward)} рыбов, доход ×3 на 5 минут.`;render(true)}if(action==='ad-cancel'){$('phrase').textContent='Тест рекламы: ролик закрыт, награда не начислена.';playSound('error',.45)}if(action==='reset'){localStorage.removeItem(saveKey);location.reload()}save()})}
 $('testPanel').addEventListener('click',e=>{if(!testMode)return;const reaction=e.target.closest('[data-reaction]')?.dataset.reaction;if(reaction)showCatThought(reaction,'')});
 let suppressSave=false;
 $('testReset').addEventListener('click',e=>{if(!testMode)return;e.stopPropagation();suppressSave=true;localStorage.removeItem(saveKey);location.reload()});

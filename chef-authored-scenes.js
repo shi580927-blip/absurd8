@@ -1,8 +1,8 @@
 /* Authored V01 sprite scenes, separate from Tail V05. Manifest-backed, no looping or game state changes. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.ChefAuthoredScenes=api})(typeof globalThis==='undefined'?this:globalThis,function(){
   'use strict';
-  const ids=Object.freeze(['yarn','vase','overfeed','fur-rub','chair','butterfly']),fps=24,revision='authored-v08';
-  const jokes={butterfly:['Записано: успешно отпустил бабочку.','Official record: successfully released a butterfly.'],yarn:['Играл. Проиграл.','I played. I lost.'],vase:['Она сама.','It fell by itself.'],chair:['Так было задумано дизайнером.','The designer intended it this way.']};
+  const ids=Object.freeze(['yarn','vase','overfeed','fur-rub','chair','butterfly','slippers']),fps=24,revision='authored-v08';
+  const jokes={butterfly:['Записано: успешно отпустил бабочку.','Official record: successfully released a butterfly.'],yarn:['Играл. Проиграл.','I played. I lost.'],vase:['Она сама.','It fell by itself.'],chair:['Так было задумано дизайнером.','The designer intended it this way.'],slippers:['Подписал ваши тапки','I signed your slippers']};
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   const positiveInt=n=>Number.isSafeInteger(n)&&n>0;
   function requireId(id){if(!ids.includes(id))throw Error('Unknown authored scene');}
@@ -62,6 +62,19 @@
       return {elapsed,done:elapsed>=limit};
     };
   }
+  // Slippers follows a continuous world-space path independent of frame dimensions.
+  // Active-time ticks: opening 0–59, departure 60–112, offscreen pause 113–151,
+  // return 152–201, sit 202–219, final pose/portrait 220–287.
+  function slippersTravel(tick,width,drawWidth,origin,reduced=false){
+    tick=Math.max(0,Number(tick)||0);
+    const home=clamp(origin,width*.25,width*.70),off=width+drawWidth*.5+16;
+    const mix=(a,b,t)=>a+(b-a)*clamp(t,0,1);
+    if(reduced||tick>=202)return {x:home,flip:false,visible:true,phase:tick>=220||reduced?'satisfied':'settle',opening:false};
+    if(tick<60)return {x:home,flip:false,visible:true,phase:'opening',opening:true};
+    if(tick<113)return {x:mix(home,off,(tick-60)/53),flip:false,visible:true,phase:'depart',opening:false};
+    if(tick<152)return {x:off,flip:false,visible:false,phase:'away',opening:false};
+    return {x:mix(off,home,(tick-152)/50),flip:false,visible:true,phase:'return',opening:false};
+  }
   function loadImage(url){return new Promise((resolve,reject)=>{
     const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Authored image unavailable'));img.src=url;
   });}
@@ -74,5 +87,5 @@
     if(atlas.naturalWidth!==timeline.size.w||atlas.naturalHeight!==timeline.size.h||timeline.portrait&&(!portrait?.naturalWidth||!portrait?.naturalHeight||portrait.naturalWidth>4096||portrait.naturalHeight>4096))throw Error('Authored image dimensions mismatch');
     return {timeline,atlas,portrait};
   }
-  return {ids,fps,createTimeline,clock,load};
+  return {ids,fps,createTimeline,clock,load,slippersTravel};
 });

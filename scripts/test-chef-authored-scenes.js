@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const A=require('../chef-authored-scenes.js');
-const jokes={butterfly:{ru:'Записано: успешно отпустил бабочку.',en:'Official record: successfully released a butterfly.'},chair:{ru:'Так было задумано дизайнером.',en:'The designer intended it this way.'},'fur-rub':{ru:'Насажаю тебе шерсти на штаны. Это бесплатно.',en:'I will put fur all over your trousers. Free of charge.'},yarn:{ru:'Играл. Проиграл.',en:'I played. I lost.'},vase:{ru:'Она сама.',en:'It fell by itself.'},overfeed:{ru:'Шеф доволен.',en:'Chef is satisfied.'}};
+const jokes={slippers:{ru:'Подписал ваши тапки',en:'I signed your slippers'},butterfly:{ru:'Записано: успешно отпустил бабочку.',en:'Official record: successfully released a butterfly.'},chair:{ru:'Так было задумано дизайнером.',en:'The designer intended it this way.'},'fur-rub':{ru:'Насажаю тебе шерсти на штаны. Это бесплатно.',en:'I will put fur all over your trousers. Free of charge.'},yarn:{ru:'Играл. Проиграл.',en:'I played. I lost.'},vase:{ru:'Она сама.',en:'It fell by itself.'},overfeed:{ru:'Шеф доволен.',en:'Chef is satisfied.'}};
 function manifest(id='yarn',cell=512,portrait=true){return {name:id+'-v01',image:'atlas.webp',size:{w:cell*3,h:cell},frameSize:{w:cell,h:cell},fps:24,anchor:{x:.5,y:.90},loop:false,frames:{first:{x:0,y:0,w:cell,h:cell},second:{x:cell,y:0,w:cell,h:cell},last:{x:cell*2,y:0,w:cell,h:cell}},timeline:[{frame:'first',ticks:96},{frame:'second',ticks:96},{frame:'last',ticks:72}],...(portrait?{portrait:{image:'portrait.webp',startFrame:204,text:jokes[id]}}:{})}}
 for(const id of A.ids)for(const cell of [512,640])for(const p of [true,false]){
  const timeline=A.createTimeline(id,manifest(id,cell,p));assert.equal(timeline.duration,11000);assert.equal(timeline.totalTicks,264);assert.equal(timeline.reducedDuration,p?2500:2000);
@@ -12,6 +12,14 @@ for(const id of A.ids)for(const cell of [512,640])for(const p of [true,false]){
  if(p){assert.equal(timeline.sample(8500).portraitProgress,0);assert.equal(timeline.sample(11000).portraitProgress,1);assert.deepEqual(timeline.portrait.text,[jokes[id].ru,jokes[id].en]);}
  for(const reduced of [false,true]){const clock=A.clock(timeline,reduced),limit=reduced?timeline.reducedDuration:timeline.duration;clock(0,false);assert.equal(clock(80,false).elapsed,80);assert.equal(clock(5000,true).elapsed,80);assert.equal(clock(6000,false).elapsed,80);let result;for(let t=6010;t<20000;t+=10)result=clock(t,false);assert.equal(result.done,true);assert.equal(result.elapsed,limit);}
 }
+const motion=tick=>A.slippersTravel(tick,960,436,480,false);
+assert.equal(motion(0).x,480);assert.equal(motion(59).phase,'opening');
+assert(motion(61).x>motion(60).x);assert(motion(112).x>960+200);
+assert.equal(motion(113).visible,false);assert.equal(motion(151).visible,false);
+assert.equal(motion(152).phase,'return');assert(motion(153).x<motion(152).x);
+assert.equal(motion(201).flip,false,'separately drawn returning walk, not mirrored departure');
+assert.equal(motion(202).x,480);assert.equal(motion(220).phase,'satisfied');
+assert.equal(A.slippersTravel(0,960,436,480,true).phase,'satisfied');
 const invalid=[m=>m.fps=30,m=>m.anchor.y=NaN,m=>m.frameSize.w=300,m=>m.size.w=100000,m=>m.frames.first.x=-1,m=>m.frames.first.x=3,m=>m.frames.first.x=512,m=>m.timeline[0].frame='toString',m=>m.timeline[0].ticks=0,m=>m.timeline[0].ticks=30,m=>m.loop=true,m=>m.portrait.startFrame=179,m=>m.portrait.startFrame=242,m=>m.portrait.text={ru:'Only Russian'},m=>m.portrait.text={ru:'Другой текст',en:'Another text'},m=>m.image='https://invalid.example/atlas.webp'];
 for(const change of invalid){const m=manifest();change(m);assert.throws(()=>A.createTimeline('yarn',m));}
 assert.throws(()=>A.createTimeline('tail',manifest()));

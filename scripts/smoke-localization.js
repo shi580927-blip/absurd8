@@ -1,5 +1,6 @@
 const fs=require('fs');
 const vm=require('vm');
+const path=require('node:path');
 const ChefEconomy=require('../live-chef-economy');
 
 function createElement(){
@@ -21,11 +22,11 @@ function run(language,options={}){
   const document={
     documentElement:createElement(),head:createElement(),visibilityState:'visible',title:'',
     getElementById:get,createElement,addEventListener(){},
-    querySelector(){return createElement()},querySelectorAll(){return[]}
+    querySelector(selector){return options.runtimeRoot&&selector==='.game'?get('game'):createElement()},querySelectorAll(){return[]}
   };
   const storage=new Map();if(options.save)storage.set(options.test===false?'absurd8-save':'absurd8-test-save',JSON.stringify(options.save));
   const context={
-    console,ChefEconomy,performance:{now:()=>0},requestAnimationFrame(){return 1},cancelAnimationFrame(){},matchMedia:()=>({matches:false}),ResizeObserver:function(){return{observe(){}}},document,window:{},location:{search:`?${options.test===false?'':'test=1&'}lang=${language}`,reload(){}},
+    console,ChefEconomy,performance:{now:()=>0},requestAnimationFrame(){return 1},cancelAnimationFrame(){},matchMedia:()=>({matches:false}),ResizeObserver:function(){return{observe(){}}},document,window:{},location:{search:options.query??`?${options.test===false?'':'test=1&'}lang=${language}`,reload(){}},
     localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
     Audio:function(){return createElement()},Image:function(){return createElement()},MutationObserver:function(){return{observe(){}}},
     URLSearchParams,setTimeout(){return 1},clearTimeout(){},setInterval(){return 1},clearInterval(){},addEventListener(){},
@@ -34,7 +35,15 @@ function run(language,options={}){
   if(options.authored)context.ChefAuthoredScenes=options.authored;
   context.window=context;context.parent=context;
   vm.createContext(context);
-  vm.runInContext(fs.readFileSync('game.js','utf8'),context,{filename:'game.js'});
+  if(options.runtimeRoot){
+    // Packaged smoke: execute exact extracted frontend scripts in scene.html order.
+    // Do not seed the source-tree economy module; a missing packaged module must fail.
+    delete context.ChefEconomy;
+    const root=path.resolve(options.runtimeRoot),html=fs.readFileSync(path.join(root,'scene.html'),'utf8');
+    const modules=[...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/gi)].map(match=>match[1].split('?')[0]);
+    if(!modules.includes('game.js'))throw Error('Missing game.js entry point');
+    for(const src of modules){if(!/^[a-zA-Z0-9._-]+\.js$/.test(src))throw Error('Unexpected packaged script '+src);vm.runInContext(fs.readFileSync(path.join(root,src),'utf8'),context,{filename:src})}
+  }else vm.runInContext(fs.readFileSync('game.js','utf8'),context,{filename:'game.js'});
   if(document.documentElement.lang!==language)throw new Error(`Expected ${language}, got ${document.documentElement.lang}`);
   const expected=language==='en'?'FEED':'ПОКОРМИТЬ';
   if(get('feedLabel').textContent!==expected)throw new Error(`Expected ${expected}, got ${get('feedLabel').textContent}`);
