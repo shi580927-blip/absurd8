@@ -841,3 +841,10 @@ h1{margin:2px 0 0;font-size:clamp(1.55rem,5vw,2.15rem);line-height:1;text-shadow
 .game.chef-butterfly .chef-antic-canvas{z-index:6;filter:none}
 
 .game.chef-prop-scene .chef-antic-canvas{z-index:6;filter:drop-shadow(0 5px 4px #210c034c)}
+
+/* Tail V05 uses a fixed-anchor atlas and a scene-clock-driven portrait overlay. */
+.game.chef-tail-v05 .chef-antic-canvas{z-index:6;filter:drop-shadow(0 5px 4px #210c034c)}
+.game .cat-thought.tail-v05-portrait{right:2%;left:auto;top:20%;width:min(27%,272px);overflow:visible}
+.game .cat-thought.tail-v05-portrait.show{animation:none;visibility:visible;opacity:var(--tail-v05-opacity,0);transform:scale(var(--tail-v05-scale,1));}
+.game .cat-thought.tail-v05-portrait strong{background:#2c1b19;color:#fff4d8;border:1px solid #e7b66c}
+.game.chef-tail-v05-portrait-active #phrase{visibility:hidden}

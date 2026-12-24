@@ -334,6 +334,9 @@ let chefAnticAtlasReady=false,chefAnticAtlasFailed=false;
 chefAnticAtlas.onload=()=>{chefAnticAtlasReady=true;chefAnticAtlasFailed=false};
 chefAnticAtlas.onerror=()=>{chefAnticAtlasReady=false;chefAnticAtlasFailed=true};
 chefAnticAtlas.src='assets/images/antics/chef-antics-atlas.webp?v=20260923-19';
+const chefTailV05=window.ChefTailV05||null;
+let chefTailV05Assets=null,chefTailV05Failed=false;
+if(chefTailV05)chefTailV05.load().then(assets=>{chefTailV05Assets=assets}).catch(()=>{chefTailV05Failed=true});
 const helperStageAtlasDefs={
   grandma:{
     src:'assets/images/helpers/grandma-stages.webp?v=20260923-25',width:912,height:608,
@@ -915,10 +918,9 @@ const chefAntics={
     thought:['Свидетелей нет. Значит, ваза сама.','No witnesses. Therefore, the vase did it itself.'],reaction:'innocent'
   },
   tail:{
-    enabled:true,minLevel:7,type:'prop-scene',duration:window.ChefPropScenes?.duration.tail||4000,
+    enabled:true,minLevel:7,type:'tail-v05',duration:chefTailV05?.duration||290000/24,
     phrase:['Шеф заметил хвост.','Chef has spotted a tail.'],
-    closing:['Поймал. Наконец-то.','Caught it. Finally.'],
-    thought:['Операция длилась дольше, чем планировалось.','The operation took longer than planned.'],reaction:'stunned'
+    closing:['Хвост повержен. Я великолепен.','The tail is vanquished. I am magnificent.']
   },
   sing:{
     enabled:true,minLevel:8,frames:[['sing_right_soft',550],['sing_right_louder',550],['sing_right_loudest',650,'cat-happy-2'],['sing_right_louder',450],['sing_left_loud',700,'cat-happy-2'],['sing_right_loudest',650,'cat-happy-2'],['sing_left_loud',750,'cat-happy-2']],
@@ -1026,8 +1028,9 @@ function hideChefAnticSequence(){
   document.querySelector('.game')?.classList.remove('chef-antic-sequence');
   canvas?.classList.remove('show');
   canvas?.setAttribute('aria-hidden','true');
-  document.querySelector('.game')?.classList.remove('chef-butterfly','chef-prop-scene');
-  if(canvas){delete canvas.dataset.butterflyPhase;delete canvas.dataset.propPhase;}
+  document.querySelector('.game')?.classList.remove('chef-butterfly','chef-prop-scene','chef-tail-v05');
+  hideChefTailV05Portrait();
+  if(canvas){delete canvas.dataset.butterflyPhase;delete canvas.dataset.propPhase;delete canvas.dataset.tailFrame;}
   clearChefAnticCanvas();
 }
 function chefButterflyReady(){
@@ -1132,6 +1135,66 @@ function playChefPropScene(id){
   };
   chefAnticRaf=requestAnimationFrame(tick);
 }
+// Tail V05 owns its portrait through the same active clock; no generic thought timeout or second popup.
+function showChefTailV05Portrait(){
+  clearTimeout(thoughtTimer);clearTimeout(delayedThoughtTimer);
+  if(chefPortraitRaf)cancelAnimationFrame(chefPortraitRaf);
+  chefPortraitRaf=0;
+  const thought=$('catThought'),img=$('catThoughtImage'),canvas=$('catReactionPortrait');
+  if(canvas)canvas.hidden=true;
+  img.hidden=false;img.src=chefTailV05Assets.portrait.src;img.alt=L('Довольный Шеф','Satisfied Chef');
+  const text=L(...chefAntics.tail.closing);
+  $('catThoughtText').textContent=text;$('catThoughtText').hidden=false;
+  $('phrase').textContent=text;
+  thought.className='cat-thought tail-v05-portrait from-right show';
+  document.querySelector('.game')?.classList.add('chef-tail-v05-portrait-active');
+}
+function hideChefTailV05Portrait(){
+  document.querySelector('.game')?.classList.remove('chef-tail-v05-portrait-active');
+  const thought=$('catThought');
+  if(!thought?.classList.contains('tail-v05-portrait'))return;
+  thought.classList.remove('show','tail-v05-portrait');
+  thought.style.removeProperty('--tail-v05-opacity');thought.style.removeProperty('--tail-v05-scale');
+}
+function playChefTailV05(){
+  const assets=chefTailV05Assets,canvas=$('chefAnticCanvas'),ctx=canvas?.getContext('2d');
+  if(!assets||!canvas||!ctx){finishChefAntic('tail',true);return}
+  const reduced=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const clock=chefTailV05.clock(reduced);
+  document.querySelector('.game').classList.add('chef-tail-v05');
+  let portraitShown=false;
+  const tick=now=>{
+    if(!chefAnticRunning)return;
+    const paused=gameIsPaused(),time=clock(now,paused);
+    if(paused){chefAnticRaf=requestAnimationFrame(tick);return}
+    const rect=canvas.getBoundingClientRect(),cat=$('cat').getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+    const w=rect.width,h=rect.height;
+    if(w<2||h<2){chefAnticRaf=requestAnimationFrame(tick);return}
+    const cw=Math.round(w*dpr),ch=Math.round(h*dpr);
+    if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+    const shot=assets.timeline.sample(time.elapsed,reduced),frame=shot.frame;
+    const scale=Math.min(w*.64/frame.w,h*.96/frame.h,Math.max(h*.85,cat.height*1.23)/frame.h);
+    const dw=frame.w*scale,dh=frame.h*scale;
+    const x=Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left));
+    const floor=Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
+    ctx.drawImage(assets.atlas,frame.x,frame.y,frame.w,frame.h,x-assets.timeline.anchor.x*dw,floor-assets.timeline.anchor.y*dh,dw,dh);
+    canvas.dataset.tailFrame=shot.key;
+    if(shot.portrait){
+      if(!portraitShown){showChefTailV05Portrait();portraitShown=true}
+      // Scale only the portrait UI, not the approved cels, and pause it with the scene.
+      const p=shot.portraitProgress,thought=$('catThought');
+      const opacity=reduced?1:Math.min(1,p/.12,(1-p)/.12);
+      const zoom=reduced?1:.86+.14*Math.min(1,p/.16);
+      thought.style.setProperty('--tail-v05-opacity',String(opacity));
+      thought.style.setProperty('--tail-v05-scale',String(zoom));
+    }
+    if(time.done){finishChefAntic('tail');return}
+    chefAnticRaf=requestAnimationFrame(tick);
+  };
+  chefAnticRaf=requestAnimationFrame(tick);
+}
 function playChefAnticFrames(id,antic,index=0){
   if(!chefAnticRunning||index>=antic.frames.length)return;
   cancelAnimationFrame(chefAnticRaf);chefAnticRaf=0;
@@ -1173,6 +1236,7 @@ function finishChefAntic(id,cancelled=false){
     $('phrase').textContent=L(...antic.closing);
     showCatThought(antic.reaction,L(...antic.thought));
   }
+  if(antic.type==='tail-v05'&&!cancelled)$('phrase').textContent=L(...antic.closing);
   if(visualReview&&$('reviewSceneStatus'))$('reviewSceneStatus').textContent=L('Можно выбрать следующую сценку','Choose the next scene');
   trackEvent(cancelled?'chef_antic_cancelled':'chef_antic_completed',{antic:id});
   scheduleRoomEvent();
@@ -1190,22 +1254,29 @@ function runChefAntic(id='fur-rub',{manualReview=false}={}){
     return false
   }
   if(antic.type==='prop-scene'&&!chefPropSceneReady())return false;
+  if(antic.type==='tail-v05'&&!chefTailV05Assets){
+    $('phrase').textContent=chefTailV05Failed?L('Ассеты выходки не загрузились.','Antic assets failed to load.'):L('Выходка ещё загружается…','The antic is still loading…');
+    return false;
+  }
   const duration=chefAnticDuration(antic);
   if(!EventDirector.begin('chef-antic',duration+1200))return false;
   chefAnticRunning=true;lastChefAnticId=id;
   clearTimeout(roomEventTimer);
   $('roomEvent').classList.remove('show');
   $('feed').disabled=true;
-  const phrase=L(...antic.phrase),thought=L(...antic.thought);
+  const phrase=L(...antic.phrase),thought=antic.type==='tail-v05'?'':L(...antic.thought);
   $('phrase').textContent=phrase;
-  if(antic.type==='butterfly'||antic.type==='prop-scene'){
+  if(antic.type==='butterfly'||antic.type==='prop-scene'||antic.type==='tail-v05'){
     $('catThought').classList.remove('show');clearTimeout(thoughtTimer);clearTimeout(delayedThoughtTimer);
+    if(antic.type==='tail-v05'){clearTimeout(thoughtBatchTimer);thoughtBatch={count:0,refused:false};}
   }else showCatThought(antic.reaction,thought);
   trackEvent('chef_antic_started',{antic:id});
   if(antic.type==='butterfly'){
     showChefAnticSequence();playChefButterfly();
   }else if(antic.type==='prop-scene'){
     showChefAnticSequence();playChefPropScene(id);
+  }else if(antic.type==='tail-v05'){
+    showChefAnticSequence();playChefTailV05();
   }else if(antic.type==='css'){
     $('cat').classList.add('chef-antic-rub');
     playSound('cat-soft',.72);
@@ -1221,7 +1292,7 @@ function availableChefAntics(){
   const level=currentLevel()+1;
   return Object.keys(chefAntics).filter(id=>{
     const antic=chefAntics[id];
-    return antic.enabled!==false&&level>=(antic.minLevel||1)&&(!antic.frames||chefAnticAtlasReady)&&(antic.type!=='butterfly'||chefButterflyReady())&&(antic.type!=='prop-scene'||chefPropSceneReady())
+    return antic.enabled!==false&&level>=(antic.minLevel||1)&&(!antic.frames||chefAnticAtlasReady)&&(antic.type!=='butterfly'||chefButterflyReady())&&(antic.type!=='prop-scene'||chefPropSceneReady())&&(antic.type!=='tail-v05'||!!chefTailV05Assets)
   })
 }
 function pickChefAntic(){
