@@ -1,0 +1,11 @@
+# Cat Chef authored scenes — V02 producer review
+
+Owner accepted Vase; existing vase and Tail V05 binary art and timing unchanged. Yarn uses its approved art, a second 18-tick abstract thread whirlwind after struggle4, then 15-tick wrapped pose and 54-tick portrait (12.458 s total). No other scene has the whirl.
+
+Overfeed, 11.333 s, 18 additional authored cels. Grandma's identifiable purple/gold cuff feeds pastry; slow 8/6-tick chewing alternation, second pastry interrupts; 6/5-tick chew alternation; sausage and 3-tick frantic chew alternations; drumstick follows almost immediately; a packed-mouth shocked hold precedes the final 2.25 s caption «Ба, я ещё жую!». This is a review-only scene, no automatic trigger or economy change.
+
+Fur rub, 11.958 s, 12 new authored cels. Front cheek/paw rub, left-facing side pass, drawn rear turnaround, right-facing pass and satisfied stance. Smooth foreground translation, test-menu-safe left margin, 7 accumulating strands on screen, then final separate happy expression and «Насажаю тебе шерсти на штаны. Это бесплатно.». Uses existing cat-purr-15 sound, stops on completion or pause and respects effects setting; review-only. No new audio, no spin.
+
+All original sheets and V01 candidates retained in the private source library and version history. New sources: KS-grandma-happy-chew-cels-v02.png, KS-grandma-urgent-chew-cels-v02.png, KS-grandma-frantic-chew-cels-v02.png, KS-fur-rub-left-cels-v01.png, KS-fur-rub-turn-cels-v01.png. No new files overwrite private source art. Viewable assets packed into fixed-anchor 640×640 atlas cels. Existing portrait assets drawn directly from decoded images to eliminate stale-image flashes at scene transitions. Cold-load review gate retained; prior gameplay fallbacks remain unchanged.
+
+QA: 11 non-browser Node test files passed; actual manifest geometry and edge-alpha checks passed; Chrome test wrapper played both yarn whirls, grandma feed, both directions of fur rub and accepted Vase in succession with delayed portrait and feeding unlock; correct happy portrait and menu-safe foreground inspected. Purr decoder/asset and controller lifecycle tested; playback on the actual owner device remains to be reviewed. Private preview only, no production release.

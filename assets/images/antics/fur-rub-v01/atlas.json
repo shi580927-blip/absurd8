@@ -1,0 +1,186 @@
+{
+  "name": "KS-fur-rub-v02",
+  "fps": 24,
+  "loop": false,
+  "size": {
+    "w": 3840,
+    "h": 1280
+  },
+  "frameSize": {
+    "w": 640,
+    "h": 640
+  },
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9
+  },
+  "image": "atlas.webp",
+  "frames": {
+    "left0": {
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "right0": {
+      "x": 640,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "left1": {
+      "x": 1280,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "right1": {
+      "x": 1920,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "left2": {
+      "x": 2560,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "right2": {
+      "x": 3200,
+      "y": 0,
+      "w": 640,
+      "h": 640
+    },
+    "left3": {
+      "x": 0,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "right3": {
+      "x": 640,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "left4": {
+      "x": 1280,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "right4": {
+      "x": 1920,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "left5": {
+      "x": 2560,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "right5": {
+      "x": 3200,
+      "y": 640,
+      "w": 640,
+      "h": 640
+    }
+  },
+  "timeline": [
+    {
+      "frame": "left0",
+      "ticks": 15
+    },
+    {
+      "frame": "left1",
+      "ticks": 15
+    },
+    {
+      "frame": "left2",
+      "ticks": 14
+    },
+    {
+      "frame": "left1",
+      "ticks": 10
+    },
+    {
+      "frame": "left2",
+      "ticks": 8
+    },
+    {
+      "frame": "left3",
+      "ticks": 12
+    },
+    {
+      "frame": "left4",
+      "ticks": 10
+    },
+    {
+      "frame": "left3",
+      "ticks": 9
+    },
+    {
+      "frame": "left4",
+      "ticks": 10
+    },
+    {
+      "frame": "left5",
+      "ticks": 14
+    },
+    {
+      "frame": "right0",
+      "ticks": 6
+    },
+    {
+      "frame": "right1",
+      "ticks": 10
+    },
+    {
+      "frame": "right2",
+      "ticks": 14
+    },
+    {
+      "frame": "right3",
+      "ticks": 12
+    },
+    {
+      "frame": "right2",
+      "ticks": 9
+    },
+    {
+      "frame": "right3",
+      "ticks": 12
+    },
+    {
+      "frame": "right4",
+      "ticks": 14
+    },
+    {
+      "frame": "right3",
+      "ticks": 10
+    },
+    {
+      "frame": "right4",
+      "ticks": 12
+    },
+    {
+      "frame": "right5",
+      "ticks": 17
+    },
+    {
+      "frame": "right5",
+      "ticks": 54
+    }
+  ],
+  "portrait": {
+    "image": "portrait.webp",
+    "startFrame": 233,
+    "text": {
+      "ru": "Насажаю тебе шерсти на штаны. Это бесплатно.",
+      "en": "I will put fur all over your trousers. No charge."
+    }
+  }
+}

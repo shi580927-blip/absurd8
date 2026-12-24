@@ -1,10 +1,10 @@
 {
-  "name": "KS-overfeed-v01",
+  "name": "KS-overfeed-v02",
   "fps": 24,
   "loop": false,
   "size": {
     "w": 3840,
-    "h": 1280
+    "h": 1920
   },
   "frameSize": {
     "w": 640,
@@ -16,139 +16,243 @@
   },
   "image": "atlas.webp",
   "frames": {
-    "pie0": {
+    "happy0": {
       "x": 0,
       "y": 0,
       "w": 640,
       "h": 640
     },
-    "pie1": {
+    "happy1": {
       "x": 640,
       "y": 0,
       "w": 640,
       "h": 640
     },
-    "pie2": {
+    "happy2": {
       "x": 1280,
       "y": 0,
       "w": 640,
       "h": 640
     },
-    "pie3": {
+    "happy3": {
       "x": 1920,
       "y": 0,
       "w": 640,
       "h": 640
     },
-    "pie4": {
+    "happy4": {
       "x": 2560,
       "y": 0,
       "w": 640,
       "h": 640
     },
-    "pie5": {
+    "happy5": {
       "x": 3200,
       "y": 0,
       "w": 640,
       "h": 640
     },
-    "extra0": {
+    "urgent0": {
       "x": 0,
       "y": 640,
       "w": 640,
       "h": 640
     },
-    "extra1": {
+    "urgent1": {
       "x": 640,
       "y": 640,
       "w": 640,
       "h": 640
     },
-    "extra2": {
+    "urgent2": {
       "x": 1280,
       "y": 640,
       "w": 640,
       "h": 640
     },
-    "extra3": {
+    "urgent3": {
       "x": 1920,
       "y": 640,
       "w": 640,
       "h": 640
     },
-    "extra4": {
+    "urgent4": {
       "x": 2560,
       "y": 640,
       "w": 640,
       "h": 640
     },
-    "extra5": {
+    "urgent5": {
       "x": 3200,
       "y": 640,
+      "w": 640,
+      "h": 640
+    },
+    "frantic0": {
+      "x": 0,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "frantic1": {
+      "x": 640,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "frantic2": {
+      "x": 1280,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "frantic3": {
+      "x": 1920,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "frantic4": {
+      "x": 2560,
+      "y": 1280,
+      "w": 640,
+      "h": 640
+    },
+    "frantic5": {
+      "x": 3200,
+      "y": 1280,
       "w": 640,
       "h": 640
     }
   },
   "timeline": [
     {
-      "frame": "pie0",
+      "frame": "happy0",
       "ticks": 18
     },
     {
-      "frame": "pie1",
-      "ticks": 11
+      "frame": "happy1",
+      "ticks": 12
     },
     {
-      "frame": "pie2",
-      "ticks": 11
+      "frame": "happy2",
+      "ticks": 8
     },
     {
-      "frame": "pie3",
-      "ticks": 13
+      "frame": "happy3",
+      "ticks": 6
     },
     {
-      "frame": "pie4",
-      "ticks": 31
+      "frame": "happy4",
+      "ticks": 8
     },
     {
-      "frame": "pie5",
-      "ticks": 19
+      "frame": "happy3",
+      "ticks": 6
     },
     {
-      "frame": "extra0",
-      "ticks": 18
+      "frame": "happy2",
+      "ticks": 8
     },
     {
-      "frame": "extra1",
-      "ticks": 15
+      "frame": "happy3",
+      "ticks": 6
     },
     {
-      "frame": "extra2",
-      "ticks": 22
+      "frame": "happy4",
+      "ticks": 8
     },
     {
-      "frame": "extra3",
-      "ticks": 17
+      "frame": "happy3",
+      "ticks": 6
     },
     {
-      "frame": "extra4",
-      "ticks": 18
+      "frame": "happy2",
+      "ticks": 10
     },
     {
-      "frame": "extra5",
-      "ticks": 26
+      "frame": "urgent0",
+      "ticks": 12
     },
     {
-      "frame": "extra5",
+      "frame": "urgent1",
+      "ticks": 6
+    },
+    {
+      "frame": "urgent2",
+      "ticks": 5
+    },
+    {
+      "frame": "urgent1",
+      "ticks": 6
+    },
+    {
+      "frame": "urgent2",
+      "ticks": 5
+    },
+    {
+      "frame": "urgent1",
+      "ticks": 6
+    },
+    {
+      "frame": "urgent2",
+      "ticks": 5
+    },
+    {
+      "frame": "urgent3",
+      "ticks": 7
+    },
+    {
+      "frame": "urgent4",
+      "ticks": 7
+    },
+    {
+      "frame": "urgent5",
+      "ticks": 4
+    },
+    {
+      "frame": "frantic0",
+      "ticks": 3
+    },
+    {
+      "frame": "frantic1",
+      "ticks": 3
+    },
+    {
+      "frame": "frantic0",
+      "ticks": 3
+    },
+    {
+      "frame": "frantic1",
+      "ticks": 3
+    },
+    {
+      "frame": "frantic2",
+      "ticks": 6
+    },
+    {
+      "frame": "frantic3",
+      "ticks": 5
+    },
+    {
+      "frame": "frantic4",
+      "ticks": 12
+    },
+    {
+      "frame": "frantic5",
+      "ticks": 24
+    },
+    {
+      "frame": "frantic5",
       "ticks": 54
     }
   ],
   "portrait": {
     "image": "portrait.webp",
-    "startFrame": 219,
+    "startFrame": 218,
     "text": {
-      "ru": "Я же просто попробовал.",
-      "en": "I was just tasting it."
+      "ru": "Ба, я ещё жую!",
+      "en": "Grandma, I’m still chewing!"
     }
   }
 }

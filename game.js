@@ -338,10 +338,10 @@ const chefTailV05=window.ChefTailV05||null;
 let chefTailV05Assets=null,chefTailV05Failed=false;
 if(chefTailV05)chefTailV05.load().then(assets=>{chefTailV05Assets=assets}).catch(()=>{chefTailV05Failed=true});
 const chefAuthored=window.ChefAuthoredScenes||null,chefAuthoredAssets=Object.create(null),chefAuthoredLoadState=Object.create(null);
-let chefAuthoredWaitingId=null;
+let chefAuthoredWaitingId=null,chefFurPurr=null;
 // The production fallback remains available; explicit review waits for the authored artwork.
-for(const id of ['yarn','vase','overfeed']){
-  if(id==='overfeed'&&!visualReview)continue;
+for(const id of ['yarn','vase','overfeed','fur-rub']){
+  if((id==='overfeed'||id==='fur-rub')&&!visualReview)continue;
   chefAuthoredLoadState[id]=chefAuthored?'loading':'failed';
   if(chefAuthored)chefAuthored.load(id).then(assets=>{chefAuthoredAssets[id]=assets;chefAuthoredLoadState[id]='ready';refreshChefAuthoredReviewStatus(id)}).catch(()=>{chefAuthoredLoadState[id]='failed';refreshChefAuthoredReviewStatus(id)});
 }
@@ -503,7 +503,7 @@ function unlockAudio(){
 }
 document.addEventListener('pointerdown',unlockAudio,{capture:true});
 document.addEventListener('keydown',unlockAudio,{capture:true});
-function playSound(name,volume=1){if(!state.sfx||gameIsPaused())return;ensureMusic();const source=soundBank[name];if(!source)return;if(name.startsWith('cat-')&&name!=='cat-food')duckMusic(name==='cat-purr-15'?15000:2200);const player=source.cloneNode();player.volume=volume;activeSounds.add(player);const done=()=>activeSounds.delete(player);player.addEventListener('ended',done,{once:true});player.addEventListener('error',done,{once:true});player.play().catch(done)}
+function playSound(name,volume=1,duckDuration=null){if(!state.sfx||gameIsPaused())return;ensureMusic();const source=soundBank[name];if(!source)return;if(name.startsWith('cat-')&&name!=='cat-food')duckMusic(duckDuration??(name==='cat-purr-15'?15000:2200));const player=source.cloneNode();player.volume=volume;activeSounds.add(player);const done=()=>activeSounds.delete(player);player.addEventListener('ended',done,{once:true});player.addEventListener('error',done,{once:true});player.play().catch(done);return player}
 let lastFeedSound=0;
 function playFeedSound(){if(Date.now()-lastFeedSound<3200)return;lastFeedSound=Date.now();playSound('feed',.72)}
 let lastPurr=0;
@@ -880,9 +880,9 @@ function resumeGameAfterAd(){if(!adPlaying)return;adPlaying=false;EventDirector.
 function scheduleRoomEvent(first=false){clearTimeout(roomEventTimer);roomEventTimer=setTimeout(()=>{if(!EventDirector.canRunIdle()){scheduleRoomEvent();return}const event=roomEvents[Math.floor(Math.random()*roomEvents.length)],toy=$('roomEvent');toy.innerHTML=`<img src="${event.img}" alt="">`;toy.dataset.phrase=gameLanguage==='en'?event.enPhrase:event.phrase;toy.dataset.sound=event.sound;toy.style.setProperty('--event-x',`${12+Math.random()*72}%`);toy.style.setProperty('--event-y',`${30+Math.random()*38}%`);toy.classList.add('show');setTimeout(()=>{if(toy.classList.contains('show')){toy.classList.remove('show');scheduleRoomEvent()}},9000)},first?5000:18000+Math.random()*18000)}
 const chefAntics={
   'fur-rub':{
-    enabled:false,minLevel:1,type:'css',duration:4600,
-    phrase:['Насажаю тебе шерсти на одежду. Это бесплатно.','I will put fur all over your clothes. No charge.'],
-    thought:['Шеф проявляет нежность. С последствиями.','Chef is showing affection. With consequences.'],reaction:'innocent'
+    enabled:true,minLevel:1,type:'authored-scene',reviewOnly:true,
+    phrase:['Шеф проявляет нежность.','Chef is showing affection.'],
+    closing:['Насажаю тебе шерсти на штаны. Это бесплатно.','I will put fur all over your trousers. Free of charge.']
   },
   sleep:{
     enabled:true,minLevel:2,frames:[
@@ -937,7 +937,7 @@ const chefAntics={
   },
   overfeed:{
     enabled:true,minLevel:1,type:'authored-scene',reviewOnly:true,
-    phrase:['Шеф изучает меню.','Chef is reviewing the menu.'],closing:['Шеф закончил.','Chef is finished.']
+    phrase:['Бабушка уверена: Шеф мало ест.','Grandma is sure Chef is not eating enough.'],closing:['Ба, я ещё жую!','Grandma, I’m still chewing!']
   },
   chair:{
     enabled:true,minLevel:9,type:'prop-scene',duration:window.ChefPropScenes?.duration.chair||4290,
@@ -1218,7 +1218,10 @@ function showChefAuthoredPortrait(assets){
   clearTimeout(thoughtTimer);clearTimeout(delayedThoughtTimer);
   if(chefPortraitRaf)cancelAnimationFrame(chefPortraitRaf);chefPortraitRaf=0;
   const thought=$('catThought'),img=$('catThoughtImage'),canvas=$('catReactionPortrait');
-  if(canvas)canvas.hidden=true;img.hidden=false;img.src=assets.portrait.src;img.alt=L('Шеф','Chef');
+  // Draw the already decoded portrait directly; switching img.src can briefly show the previous scene's face.
+  const portrait=assets.portrait,portraitCtx=canvas?.getContext('2d');
+  if(portraitCtx&&portrait.naturalWidth&&portrait.naturalHeight){canvas.width=portrait.naturalWidth;canvas.height=portrait.naturalHeight;portraitCtx.clearRect(0,0,canvas.width,canvas.height);portraitCtx.drawImage(portrait,0,0);canvas.hidden=false;img.hidden=true;}
+  else{if(canvas)canvas.hidden=true;img.src=portrait.src;img.hidden=false;img.alt=L('Шеф','Chef');}
   const text=L(...assets.timeline.portrait.text);
   $('catThoughtText').textContent=text;$('catThoughtText').hidden=false;$('phrase').textContent=text;
   thought.className='cat-thought chef-authored-portrait from-right show';
@@ -1229,25 +1232,58 @@ function hideChefAuthoredPortrait(){
   const thought=$('catThought');if(!thought?.classList.contains('chef-authored-portrait'))return;
   thought.classList.remove('show','chef-authored-portrait');thought.style.removeProperty('--chef-authored-opacity');thought.style.removeProperty('--chef-authored-scale');
 }
+function stopChefFurPurr(){
+  if(!chefFurPurr)return;
+  chefFurPurr.pause();chefFurPurr.currentTime=0;activeSounds.delete(chefFurPurr);chefFurPurr=null;
+}
+function chefFurTravel(w,dw,elapsed,duration){
+  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+  const mix=(a,b,t)=>a+(b-a)*smooth(t);
+  const amplitude=Math.max(0,Math.min(w*.15,(w-dw)*.45));
+  const dx=elapsed<4300?mix(0,-1,elapsed/4300):
+    elapsed<5400?mix(-1,-.9,(elapsed-4300)/1100):
+    elapsed<8700?mix(-.9,1,(elapsed-5400)/3300):
+    mix(1,0,(elapsed-8700)/Math.max(500,duration-8700));
+  return w*.5+amplitude*dx;
+}
+function drawChefFurStrands(ctx,w,h,elapsed,duration){
+  const first=duration*.19,spread=duration*.50;
+  if(elapsed<first)return;
+  const hairs=[[.27,.68,-.06],[.32,.76,.08],[.38,.59,-.09],[.61,.71,.07],[.67,.82,-.05],[.72,.60,.08],[.49,.79,.06]];
+  const unit=Math.min(w,h),count=Math.min(hairs.length,1+Math.floor((elapsed-first)/spread*hairs.length));
+  ctx.save();ctx.lineCap='round';
+  for(let i=0;i<count;i++){
+    const [x,y,bend]=hairs[i],p=x*w,q=y*h,dx=bend*unit,dy=(i%2?.035:-.045)*unit;
+    ctx.beginPath();ctx.moveTo(p,q);ctx.quadraticCurveTo(p+dx*.6,q+dy*1.4,p+dx,q+dy);
+    ctx.strokeStyle=i%3?'#a24e27':'#e8974d';ctx.lineWidth=Math.max(1.2,unit*.0031);
+    ctx.globalAlpha=.72*Math.min(1,(elapsed-first-i*spread/hairs.length)/160);ctx.stroke();
+  }
+  ctx.restore();
+}
 function playChefAuthoredScene(id,assets,{manualReview=false}={}){
   const canvas=$('chefAnticCanvas'),ctx=canvas?.getContext('2d');
   if(!assets||!canvas||!ctx){finishChefAntic(id,true,assets);return}
   const reduced=!(visualReview&&manualReview)&&!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const clock=chefAuthored.clock(assets.timeline,reduced);
+  const clock=chefAuthored.clock(assets.timeline,reduced),fur=id==='fur-rub';
+  if(fur){stopChefFurPurr();chefFurPurr=playSound('cat-purr-15',.72,assets.timeline.duration)||null;}
   document.querySelector('.game').classList.add('chef-authored-scene');canvas.dataset.authoredScene=id;
   let portraitShown=false;
   const tick=now=>{
     if(!chefAnticRunning)return;
     const rect=canvas.getBoundingClientRect(),cat=$('cat').getBoundingClientRect(),w=rect.width,h=rect.height;
     const paused=gameIsPaused()||w<2||h<2,time=clock(now,paused);
-    if(paused){chefAnticRaf=requestAnimationFrame(tick);return}
+    if(paused){if(fur)stopChefFurPurr();chefAnticRaf=requestAnimationFrame(tick);return}
     const dpr=Math.min(2,window.devicePixelRatio||1),cw=Math.round(w*dpr),ch=Math.round(h*dpr);
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     const shot=assets.timeline.sample(time.elapsed,reduced),frame=shot.frame;
-    const scale=Math.min(w*.70/frame.w,h*.96/frame.h,Math.max(h*.85,cat.height*1.23)/frame.h),dw=frame.w*scale,dh=frame.h*scale;
-    const x=Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left)),floor=Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
+    const scale=fur?Math.min(w*.91/frame.w,h*1.03/frame.h):Math.min(w*.70/frame.w,h*.96/frame.h,Math.max(h*.85,cat.height*1.23)/frame.h),dw=frame.w*scale,dh=frame.h*scale;
+    // In the review build keep the large cat in the visible area beside the open test menu.
+    const testPanel=fur&&visualReview?$('testPanel'):null;
+    const menuLeft=testPanel&&!testPanel.hidden&&!testPanel.classList.contains('compact')?Math.max(0,Math.min(w*.26,testPanel.getBoundingClientRect().right-rect.left+6||0)):0;
+    const x=fur?menuLeft+chefFurTravel(w-menuLeft,dw,time.elapsed,assets.timeline.duration):Math.min(w*.67,Math.max(w*.36,cat.left+cat.width/2-rect.left)),floor=fur?h*.93:Math.min(h*.89,Math.max(h*.58,cat.bottom-rect.top));
     ctx.drawImage(assets.atlas,frame.x,frame.y,frame.w,frame.h,x-assets.timeline.anchor.x*dw,floor-assets.timeline.anchor.y*dh,dw,dh);canvas.dataset.authoredFrame=shot.key;
+    if(fur)drawChefFurStrands(ctx,w,h,time.elapsed,assets.timeline.duration);
     if(shot.portrait){
       if(!portraitShown){showChefAuthoredPortrait(assets);portraitShown=true}
       const p=shot.portraitProgress,thought=$('catThought'),fade=100/assets.timeline.portrait.durationMs;
@@ -1284,6 +1320,7 @@ function finishChefAntic(id,cancelled=false,authored=null){
   if(!chefAnticRunning||!antic)return;
   clearTimeout(chefAnticFrameTimer);
   chefAnticRunning=false;
+  if(id==='fur-rub')stopChefFurPurr();
   $('cat').classList.remove('chef-antic-rub');
   hideChefAnticSequence();
   $('feed').disabled=false;
@@ -1308,7 +1345,7 @@ function finishChefAntic(id,cancelled=false,authored=null){
   scheduleChefAntic();
 }
 function chefAuthoredReviewStatus(id,manualReview){
-  if(!(visualReview&&manualReview)||!['yarn','vase','overfeed'].includes(id)||chefAuthoredAssets[id])return '';
+  if(!(visualReview&&manualReview)||!['yarn','vase','overfeed','fur-rub'].includes(id)||chefAuthoredAssets[id])return '';
   return chefAuthoredLoadState[id]==='loading'?L('Новая анимация загружается… Нажми ещё раз после загрузки.','The new animation is loading… Try again once it is ready.'):
     L('Не удалось загрузить новую анимацию. Обнови страницу и попробуй снова.','The new animation could not load. Reload the page and try again.');
 }
@@ -1523,7 +1560,7 @@ $('copyLayout').addEventListener('click',async()=>{const roomPositions=readLayou
 $('resetLayout').addEventListener('click',()=>{localStorage.removeItem(layoutKey());localStorage.removeItem(helperLayoutKey());localStorage.removeItem(helperStageLayoutKey());layoutItems.forEach(item=>{['left','top','right','bottom','width','height','z-index','visibility'].forEach(prop=>item.style.removeProperty(prop));['--layout-x','--layout-y','--layout-scale'].forEach(prop=>item.style.removeProperty(prop))});applyLayout();selectLayoutItem(layoutItems[0]);$('layoutStatus').textContent='возвращена стандартная расстановка'});
 function testDishReaction(refuse){showPanel(null,'openFeed');const cat=$('cat'),bowl=$('bowl'),message=refuse?'Шеф демонстративно отвернулся. Блюдо осталось на месте, рыбов не списано.':'Шеф принял блюдо. Ковёр официально получил статус ресторана.';cat.classList.add(refuse?'refuses':'feasting');bowl.classList.add(refuse?'refused':'served');playSound(refuse?'cat-soft':'cat-happy',.7);previousThoughtMessage=message;$('phrase').textContent=message;showCatThought(refuse?'fussy':'happy',refuse?(Math.random()<.22?'Ой, бабочка… Шеф уже забыл, что заказывал.':'Шеф передумал. Унесите это немедленно.'):'Котик доволен. Можно продолжать обслуживание.');setTimeout(()=>{cat.classList.remove('refuses','feasting');bowl.classList.remove('refused','served')},900)}
 function testBuffetStage(key,stage){const index=carpetFood.findIndex(treat=>treat.buffetKey===key),treat=carpetFood[index];if(!treat)return;carpetFood.forEach((item,itemIndex)=>{if(item.buffet&&itemIndex!==index)state.treatUntil[itemIndex]=0});state.treatUntil[index]=Date.now()+treat.minutes*60000;const [halfAt,emptyAt]=treat.stageClicks;state.buffetClicks[index]=stage==='empty'?emptyAt:stage==='half'?halfAt:0;$('phrase').textContent=L(`${itemName(treat)}: ${stage==='empty'?'пустой этап':stage==='half'?'половина':'полная подача'}.`,`${itemName(treat)}: ${stage} stage.`);render(true)}
-function initTestMode(){if(!testMode)return;const panel=$('testPanel'),select=$('testLevel');panel.hidden=false;const stages=document.createElement('div');stages.className='test-actions';stages.innerHTML=carpetFood.filter(t=>t.stageAssets).map(t=>['full','half','empty'].map(stage=>`<button data-buffet="${t.buffetKey}" data-stage="${stage}">${itemName(t)}: ${stage==='full'?L('полное','full'):stage==='half'?L('половина','half'):L('пустое','empty')}</button>`).join('')).join('');panel.append(stages);const anticActions=document.createElement('div');anticActions.className='test-actions';const anticLabels={'fur-rub':'Шерсть','sleep':'Сон','groom':'Вылизывание','butterfly':'Бабочка','yarn':'Клубок','vase':'Ваза','tail':'Хвост','sing':'Пение','chair':'Кресло',...(visualReview?{overfeed:'Переедание'}:{})};anticActions.innerHTML=Object.entries(anticLabels).filter(([id])=>chefAntics[id]?.enabled!==false).map(([id,label])=>`<button data-antic="${id}">Выходка: ${label}</button>`).join('');if(visualReview){const reviewStatus=document.createElement('p');reviewStatus.id='reviewSceneStatus';reviewStatus.setAttribute('role','status');reviewStatus.textContent=L('Сценки для просмотра','Scenes to preview');panel.firstElementChild.after(reviewStatus,anticActions)}else panel.append(anticActions);const helperActions=document.createElement('div');helperActions.className='test-actions';helperActions.innerHTML='<button data-helper-step="grandma" data-delta="-1">← Бабушки</button><button data-helper-step="grandma" data-delta="1">Бабушки →</button><button data-helper-step="mouse" data-delta="-1">← Мыши</button><button data-helper-step="mouse" data-delta="1">Мыши →</button><button data-helper-step="delivery" data-delta="-1">← Доставка</button><button data-helper-step="delivery" data-delta="1">Доставка →</button>';panel.append(helperActions);const fishActions=document.createElement('div');fishActions.className='test-actions';fishActions.innerHTML='<button data-test-fish="10000">+10 000 рыбов</button><button data-test-fish="100000">+100 000 рыбов</button>';panel.append(fishActions);select.innerHTML=levels.map((level,index)=>`<option value="${index}">${index+1} · ${level.name}</option>`).join('');select.value=String(currentLevel());$('testClose').addEventListener('click',()=>panel.classList.toggle('compact'));panel.addEventListener('click',e=>{const buffetButton=e.target.closest('[data-buffet]');if(buffetButton){testBuffetStage(buffetButton.dataset.buffet,buffetButton.dataset.stage);save();return}const anticButton=e.target.closest('[data-antic]');if(anticButton){const started=runChefAntic(anticButton.dataset.antic,{manualReview:visualReview}),status=$('reviewSceneStatus');if(status)status.textContent=started?L('Сценка запущена','Scene started'):chefAnticRunning?L('Дождись конца текущей сценки','Wait for the current scene to finish'):(chefAuthoredReviewStatus(anticButton.dataset.antic,visualReview)||L('Сценка пока недоступна: проверь загрузку и закрой меню','Scene not ready: check loading and close menus'));return}const helperStep=e.target.closest('[data-helper-step]');if(helperStep){stepHelperStageForTest(helperStep.dataset.helperStep,Number(helperStep.dataset.delta)||1);return}const fishButton=e.target.closest('[data-test-fish]');if(fishButton){const amount=Number(fishButton.dataset.testFish)||0;state.food+=amount;state.total+=amount;$('phrase').textContent=`Тест: +${format(amount)} рыбов.`;render(true);save();return}const action=e.target.closest('[data-test]')?.dataset.test;if(!action)return;const selected=+select.value,now=Date.now();if(action==='set-level'){state.total=levels[selected].at;state.food=Math.max(state.food,levels[selected].at);renderedLevel=selected;render(true)}if(action==='next-level'){const next=Math.min(levels.length-1,currentLevel()+1);state.total=levels[next].at;state.food=Math.max(state.food,levels[next].at);render(true);select.value=String(next)}if(action==='fish'){const amount=1000;state.food+=amount;state.total+=amount;$('phrase').textContent='Тест: +1 000 рыбов.';render(true)}if(action==='reward'){const award=achievements.find(item=>!state.earnedAchievements.includes(item.name))||achievements.at(-1);achievementQueue.push(award);showNextAchievement()}if(action==='items'){upgrades.forEach(item=>{state.counts[item.id]=Math.max(1,state.counts[item.id]);state.helperUntil[item.id]=now+15*60000});render(true)}if(action==='end-items'){state.helperUntil={};render(true)}if(action==='dishes'){state.adTreatUnlocks=carpetFood.map((_,index)=>index);state.food=Math.max(state.food,carpetFood.reduce((sum,item)=>sum+treatPrice(item),0));$('phrase').textContent=L('Все блюда открыты для последовательной проверки.','All dishes are unlocked for sequential testing.');render(true)}if(action==='end-dishes'){state.treatUntil={};render(true)}if(action==='accept')testDishReaction(false);if(action==='refuse')testDishReaction(true);if(action==='ad-success'){const reward=adRewardAmount();state.food+=reward;state.total+=reward;state.adBonusUntil=now+5*60000;playSound('reward');$('phrase').textContent=`Тест рекламы: начислено ${format(reward)} рыбов, доход ×3 на 5 минут.`;render(true)}if(action==='ad-cancel'){$('phrase').textContent='Тест рекламы: ролик закрыт, награда не начислена.';playSound('error',.45)}if(action==='reset'){localStorage.removeItem(saveKey);location.reload()}save()})}
+function initTestMode(){if(!testMode)return;const panel=$('testPanel'),select=$('testLevel');panel.hidden=false;const stages=document.createElement('div');stages.className='test-actions';stages.innerHTML=carpetFood.filter(t=>t.stageAssets).map(t=>['full','half','empty'].map(stage=>`<button data-buffet="${t.buffetKey}" data-stage="${stage}">${itemName(t)}: ${stage==='full'?L('полное','full'):stage==='half'?L('половина','half'):L('пустое','empty')}</button>`).join('')).join('');panel.append(stages);const anticActions=document.createElement('div');anticActions.className='test-actions';const anticLabels={'fur-rub':'Шерсть','sleep':'Сон','groom':'Вылизывание','butterfly':'Бабочка','yarn':'Клубок','vase':'Ваза','tail':'Хвост','sing':'Пение','chair':'Кресло',...(visualReview?{overfeed:'Переедание'}:{})};anticActions.innerHTML=Object.entries(anticLabels).filter(([id])=>chefAntics[id]?.enabled!==false&&(!chefAntics[id]?.reviewOnly||visualReview)).map(([id,label])=>`<button data-antic="${id}">Выходка: ${label}</button>`).join('');if(visualReview){const reviewStatus=document.createElement('p');reviewStatus.id='reviewSceneStatus';reviewStatus.setAttribute('role','status');reviewStatus.textContent=L('Сценки для просмотра','Scenes to preview');panel.firstElementChild.after(reviewStatus,anticActions)}else panel.append(anticActions);const helperActions=document.createElement('div');helperActions.className='test-actions';helperActions.innerHTML='<button data-helper-step="grandma" data-delta="-1">← Бабушки</button><button data-helper-step="grandma" data-delta="1">Бабушки →</button><button data-helper-step="mouse" data-delta="-1">← Мыши</button><button data-helper-step="mouse" data-delta="1">Мыши →</button><button data-helper-step="delivery" data-delta="-1">← Доставка</button><button data-helper-step="delivery" data-delta="1">Доставка →</button>';panel.append(helperActions);const fishActions=document.createElement('div');fishActions.className='test-actions';fishActions.innerHTML='<button data-test-fish="10000">+10 000 рыбов</button><button data-test-fish="100000">+100 000 рыбов</button>';panel.append(fishActions);select.innerHTML=levels.map((level,index)=>`<option value="${index}">${index+1} · ${level.name}</option>`).join('');select.value=String(currentLevel());$('testClose').addEventListener('click',()=>panel.classList.toggle('compact'));panel.addEventListener('click',e=>{const buffetButton=e.target.closest('[data-buffet]');if(buffetButton){testBuffetStage(buffetButton.dataset.buffet,buffetButton.dataset.stage);save();return}const anticButton=e.target.closest('[data-antic]');if(anticButton){const started=runChefAntic(anticButton.dataset.antic,{manualReview:visualReview}),status=$('reviewSceneStatus');if(status)status.textContent=started?L('Сценка запущена','Scene started'):chefAnticRunning?L('Дождись конца текущей сценки','Wait for the current scene to finish'):(chefAuthoredReviewStatus(anticButton.dataset.antic,visualReview)||L('Сценка пока недоступна: проверь загрузку и закрой меню','Scene not ready: check loading and close menus'));return}const helperStep=e.target.closest('[data-helper-step]');if(helperStep){stepHelperStageForTest(helperStep.dataset.helperStep,Number(helperStep.dataset.delta)||1);return}const fishButton=e.target.closest('[data-test-fish]');if(fishButton){const amount=Number(fishButton.dataset.testFish)||0;state.food+=amount;state.total+=amount;$('phrase').textContent=`Тест: +${format(amount)} рыбов.`;render(true);save();return}const action=e.target.closest('[data-test]')?.dataset.test;if(!action)return;const selected=+select.value,now=Date.now();if(action==='set-level'){state.total=levels[selected].at;state.food=Math.max(state.food,levels[selected].at);renderedLevel=selected;render(true)}if(action==='next-level'){const next=Math.min(levels.length-1,currentLevel()+1);state.total=levels[next].at;state.food=Math.max(state.food,levels[next].at);render(true);select.value=String(next)}if(action==='fish'){const amount=1000;state.food+=amount;state.total+=amount;$('phrase').textContent='Тест: +1 000 рыбов.';render(true)}if(action==='reward'){const award=achievements.find(item=>!state.earnedAchievements.includes(item.name))||achievements.at(-1);achievementQueue.push(award);showNextAchievement()}if(action==='items'){upgrades.forEach(item=>{state.counts[item.id]=Math.max(1,state.counts[item.id]);state.helperUntil[item.id]=now+15*60000});render(true)}if(action==='end-items'){state.helperUntil={};render(true)}if(action==='dishes'){state.adTreatUnlocks=carpetFood.map((_,index)=>index);state.food=Math.max(state.food,carpetFood.reduce((sum,item)=>sum+treatPrice(item),0));$('phrase').textContent=L('Все блюда открыты для последовательной проверки.','All dishes are unlocked for sequential testing.');render(true)}if(action==='end-dishes'){state.treatUntil={};render(true)}if(action==='accept')testDishReaction(false);if(action==='refuse')testDishReaction(true);if(action==='ad-success'){const reward=adRewardAmount();state.food+=reward;state.total+=reward;state.adBonusUntil=now+5*60000;playSound('reward');$('phrase').textContent=`Тест рекламы: начислено ${format(reward)} рыбов, доход ×3 на 5 минут.`;render(true)}if(action==='ad-cancel'){$('phrase').textContent='Тест рекламы: ролик закрыт, награда не начислена.';playSound('error',.45)}if(action==='reset'){localStorage.removeItem(saveKey);location.reload()}save()})}
 $('testPanel').addEventListener('click',e=>{if(!testMode)return;const reaction=e.target.closest('[data-reaction]')?.dataset.reaction;if(reaction)showCatThought(reaction,'')});
 let suppressSave=false;
 $('testReset').addEventListener('click',e=>{if(!testMode)return;e.stopPropagation();suppressSave=true;localStorage.removeItem(saveKey);location.reload()});

@@ -207,8 +207,32 @@
       "ticks": 13
     },
     {
+      "frame": "whirl1",
+      "ticks": 3
+    },
+    {
+      "frame": "whirl2",
+      "ticks": 3
+    },
+    {
+      "frame": "whirl1",
+      "ticks": 3
+    },
+    {
+      "frame": "whirl2",
+      "ticks": 3
+    },
+    {
+      "frame": "whirl1",
+      "ticks": 3
+    },
+    {
+      "frame": "whirl2",
+      "ticks": 3
+    },
+    {
       "frame": "struggle5",
-      "ticks": 24
+      "ticks": 15
     },
     {
       "frame": "struggle5",
@@ -217,7 +241,7 @@
   ],
   "portrait": {
     "image": "portrait.webp",
-    "startFrame": 236,
+    "startFrame": 245,
     "text": {
       "ru": "Играл. Проиграл.",
       "en": "I played. I lost."
