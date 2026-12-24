@@ -7,7 +7,7 @@ function harness({lang='ru',reduce=false,review=true,legacy=true,level=9}={}){
  let now=0,id=0,raf=new Map(),paused=false,events=[],generic=0,shows=0,legacyCalls=[],major=null,lastDraw=null,duration=0,strokes=0,sounds=[],activeSounds=new Set();
  const els=new Map();const get=key=>{if(els.has(key))return els.get(key);let classSet=new Set(),props=new Map();const el={dataset:{},disabled:false,hidden:false,textContent:'',src:'',style:{setProperty:(k,v)=>props.set(k,v),removeProperty:k=>props.delete(k),getPropertyValue:k=>props.get(k)},classList:{add:(...a)=>a.forEach(k=>classSet.add(k)),remove:(...a)=>a.forEach(k=>classSet.delete(k)),contains:k=>classSet.has(k)},setAttribute(){},getBoundingClientRect:()=>key==='cat'?{width:360,height:350,left:400,top:200,bottom:550}:{width:1600,height:700,left:0,top:0,bottom:700},getContext:()=>({setTransform(){},clearRect(){},save(){},restore(){},beginPath(){},moveTo(){},quadraticCurveTo(){},stroke(){strokes++},drawImage(...a){lastDraw=a}})};Object.defineProperty(el,'className',{get:()=>[...classSet].join(' '),set:v=>{classSet=new Set(v.split(/\s+/));if(classSet.has('chef-authored-portrait'))shows++}});els.set(key,el);return el};
  const c={console,Math,window:null,Date:{now:()=>now},document:{querySelector:()=>get('game')},$ :get,matchMedia:()=>({matches:reduce}),devicePixelRatio:1,gameIsPaused:()=>paused,visualReview:review,EventDirector:{canStartMajor:()=>!major&&!paused,begin(m,d){if(major)return false;major=m;duration=d;return true},end(m){assert.equal(major,m);major=null}},L:(ru,en)=>lang==='en'?en:ru,
-   clearTimeout(){},setTimeout(){return 1},requestAnimationFrame:f=>{raf.set(++id,f);return id},cancelAnimationFrame:id=>raf.delete(id),thoughtTimer:null,delayedThoughtTimer:null,thoughtBatchTimer:null,thoughtBatch:{count:0,refused:false},chefPortraitRaf:0,chefAnticRunning:false,lastChefAnticId:'',chefAnticFrameTimer:null,chefAnticRaf:0,chefAnticCurrentFrame:null,chefAnticAtlasReady:legacy,chefAnticAtlasFailed:false,chefTailV05:null,chefTailV05Assets:null,chefTailV05Failed:false,chefAuthored:A,chefAuthoredAssets:{},chefAuthoredLoadState:{yarn:'loading',vase:'loading',overfeed:'loading','fur-rub':'loading',chair:'loading',butterfly:'loading'},chefAuthoredWaitingId:null,chefFurPurr:null,activeSounds,roomEventTimer:null,state:{sfx:true,food:50,total:100,care:{rest:0,mood:0,total:0}},currentLevel:()=>level-1,save(){},render(){},scheduleRoomEvent(){},scheduleChefAntic(){},showCatThought(){generic++},trackEvent:(event,payload)=>events.push({event,...payload}),playSound(name,volume){if(!c.state.sfx)return;const player={name,volume,paused:false,currentTime:1,pause(){this.paused=true}};activeSounds.add(player);sounds.push(player);return player},chefPropSceneReady:()=>legacy,chefButterflyReady:()=>legacy,playChefPropScene:id=>legacyCalls.push(id),playChefButterfly:()=>legacyCalls.push('butterfly')};
+   clearTimeout(){},setTimeout(){return 1},requestAnimationFrame:f=>{raf.set(++id,f);return id},cancelAnimationFrame:id=>raf.delete(id),thoughtTimer:null,delayedThoughtTimer:null,thoughtBatchTimer:null,thoughtBatch:{count:0,refused:false},chefPortraitRaf:0,chefAnticRunning:false,lastChefAnticId:'',chefAnticFrameTimer:null,chefAnticRaf:0,chefAnticCurrentFrame:null,chefAnticAtlasReady:legacy,chefAnticAtlasFailed:false,chefTailV05:null,chefTailV05Assets:null,chefTailV05Failed:false,chefAuthored:A,chefAuthoredAssets:{},chefAuthoredLoadState:{yarn:'loading',vase:'loading',overfeed:'loading','fur-rub':'loading',chair:'loading',butterfly:'loading'},chefAuthoredWaitingId:null,chefFurPurr:null,activeSounds,roomEventTimer:null,state:{counts:{grandma:0},sfx:true,food:50,total:100,care:{rest:0,mood:0,total:0}},currentLevel:()=>level-1,save(){},render(){},scheduleRoomEvent(){},scheduleChefAntic(){},showCatThought(){generic++},trackEvent:(event,payload)=>events.push({event,...payload}),playSound(name,volume){if(!c.state.sfx)return;const player={name,volume,paused:false,currentTime:1,pause(){this.paused=true}};activeSounds.add(player);sounds.push(player);return player},chefPropSceneReady:()=>legacy,chefButterflyReady:()=>legacy,playChefPropScene:id=>legacyCalls.push(id),playChefButterfly:()=>legacyCalls.push('butterfly')};
  c.window=c;vm.createContext(c);
  for(const [a,b] of [['const chefAntics={','function chefAnticMotion('],['function showChefAnticSequence(){','function chefButterflyReady(){'],['function showChefTailV05Portrait(){','function playChefAnticFrames('],['function finishChefAntic(','function pickChefAntic(){']])vm.runInContext(game.slice(game.indexOf(a),game.indexOf(b)),c);
  const run=s=>vm.runInContext(s,c),step=(ms=1000/24)=>{now+=ms;const queue=[...raf.entries()];raf.clear();for(const [,cb]of queue)cb(now);return now};
@@ -53,10 +53,9 @@ for(const id of ['yarn','vase','chair','butterfly'])for(const review of [false,t
 // Fur-rub review-only: foreground, progressive hairs, single existing purr, cleanup and silence if disabled/paused.
 for(const review of [false,true])for(const sfx of [false,true]){
  const h=harness({review,reduce:true});h.c.state.sfx=sfx;h.ready('fur-rub');
- assert.equal(h.run("availableChefAntics().includes('fur-rub')"),false);
- assert.equal(h.run("runChefAntic('fur-rub')"),false);
- assert.equal(h.run("runChefAntic('fur-rub',{manualReview:true})"),review);
- if(!review){assert.equal(h.sounds.length,0);continue}
+ assert.equal(h.run("availableChefAntics().includes('fur-rub')"),true);
+ if(!review){assert.equal(h.run("runChefAntic('fur-rub')"),true);h.step(0);assert.equal(h.get('chefAnticCanvas').dataset.authoredFrame,'last');for(let i=0;i<65;i++)h.step();assert.equal(h.c.chefAnticRunning,false);assert.equal(h.activeSounds.size,0);assert.equal(h.sounds.length,sfx?1:0);continue}
+ assert.equal(h.run("runChefAntic('fur-rub',{manualReview:true})"),true);
  h.step(0);assert.equal(h.get('chefAnticCanvas').dataset.authoredFrame,'first');
  assert.equal(h.strokes(),0);assert.equal(h.sounds.length,sfx?1:0);if(sfx)assert.equal(h.sounds[0].name,'cat-purr-15');
  for(let i=0;i<80;i++)h.step();assert(h.strokes()>0);
@@ -65,6 +64,15 @@ for(const review of [false,true])for(const sfx of [false,true]){
  assert.equal(h.get('chefAnticCanvas').dataset.authoredFrame,undefined);assert.equal(h.get('chefAnticCanvas').classList.contains('show'),false);
  assert.equal(h.sounds.length,sfx?1:0);assert.equal(h.c.state.food,50);assert.equal(h.c.state.total,100);
  assert.equal(h.run("runChefAntic('fur-rub',{manualReview:true})"),true);h.step(0);h.run("finishChefAntic('fur-rub',true,chefAuthoredAssets['fur-rub'])");assert.equal(h.activeSounds.size,0);
+}
+// Authored-only auto scheduling and grandma ownership are distinct from manual review.
+for(const review of [false,true])for(const id of ['fur-rub','overfeed'])for(const grandma of [0,1])for(const status of ['loading','failed','ready']){
+ const h=harness({review,level:1,reduce:true,legacy:false});h.c.state.counts.grandma=grandma;h.c.chefAuthoredLoadState[id]=status;if(status==='ready')h.ready(id);
+ const eligible=status==='ready'&&(id==='fur-rub'||grandma>0);
+ assert.equal(h.run(`availableChefAntics().includes('${id}')`),eligible);assert.equal(h.run(`runChefAntic('${id}')`),eligible);
+ assert.equal(h.get('feed').disabled,eligible);assert.equal(h.major(),eligible?'chef-antic':null);assert.deepEqual(h.legacyCalls,[]);
+ if(eligible){h.step(0);assert.equal(h.get('chefAnticCanvas').dataset.authoredFrame,'last');for(let i=0;i<65;i++)h.step();assert.equal(h.c.chefAnticRunning,false);assert.equal(h.get('feed').disabled,false)}
+ assert.equal(h.c.state.food,50);assert.equal(h.c.state.total,100);assert.equal(h.c.state.counts.grandma,grandma);
 }
 const travel=harness();
 const x=t=>travel.run(`chefFurTravel(1600,720,${t},11000)`);
@@ -80,16 +88,16 @@ assert.equal(lv9.run("availableChefAntics().includes('chair')"),true);
 const lower=harness({level:4});lower.ready('yarn');lower.ready('vase');assert.equal(lower.run("availableChefAntics().includes('yarn')"),false);assert.equal(lower.run("availableChefAntics().includes('vase')"),false);
 const html=fs.readFileSync(require('node:path').join(__dirname,'..','scene.html'),'utf8');assert(html.indexOf('chef-authored-scenes.js')<html.indexOf('src="game.js'));
 assert.match(game,/visualReview\?\{overfeed:'Переедание'\}:\{\}/);assert.match(game,/runChefAntic\(anticButton\.dataset\.antic,\{manualReview:visualReview\}\)/);
-console.log('PASS Authored actual controller: automatic legacy fallback, cold review gate/loading/failure/retry, full review w/reduced OS, automatic reduced, single delayed portrait, replay/feed, unchanged economy, level gating and review-only overfeed.');
+console.log('PASS Authored actual controller: automatic legacy fallback, cold review gate/loading/failure/retry, full review w/reduced OS, automatic reduced, single delayed portrait, replay/feed, unchanged economy, level plus Grandma ownership gates, authored-only readiness and review override.');
 // Run the actual bootstrap with controlled loader promises, not merely manually injected statuses.
 (async()=>{
  const boot=game.slice(game.indexOf('const chefAuthored=window.'),game.indexOf('const helperStageAtlasDefs='));
  for(const review of [false,true]){
   const requests={},notifications=[],c={visualReview:review,window:{ChefAuthoredScenes:{load:id=>new Promise((resolve,reject)=>{requests[id]={resolve,reject}})}},refreshChefAuthoredReviewStatus:id=>notifications.push(id)};vm.createContext(c);const run=s=>vm.runInContext(s,c);run(boot);
-  assert.deepEqual(Object.keys(requests),review?['yarn','vase','overfeed','fur-rub','chair','butterfly']:['yarn','vase','chair','butterfly']);assert.equal(run('chefAuthoredLoadState.yarn'),'loading');assert.equal(run('chefAuthoredLoadState.vase'),'loading');
+  assert.deepEqual(Object.keys(requests),['yarn','vase','overfeed','fur-rub','chair','butterfly']);assert.equal(run('chefAuthoredLoadState.yarn'),'loading');assert.equal(run('chefAuthoredLoadState.vase'),'loading');
   requests.yarn.resolve({timeline:{duration:11000}});requests.vase.reject(Error('synthetic unavailable'));requests.chair.resolve({timeline:{duration:12000}});await Promise.resolve();await Promise.resolve();await Promise.resolve();
   assert.equal(run('chefAuthoredLoadState.yarn'),'ready');assert.equal(run('chefAuthoredAssets.yarn.timeline.duration'),11000);assert.equal(run('chefAuthoredLoadState.vase'),'failed');assert.equal(run('chefAuthoredAssets.vase'),undefined);assert.equal(run('chefAuthoredLoadState.chair'),'ready');assert.equal(run('chefAuthoredAssets.chair.timeline.duration'),12000);assert.deepEqual(notifications.slice().sort(),['chair','vase','yarn']);
  }
  const missing={visualReview:true,window:{},refreshChefAuthoredReviewStatus(){}};vm.createContext(missing);vm.runInContext(boot,missing);assert.equal(vm.runInContext('chefAuthoredLoadState.overfeed',missing),'failed');
- console.log('PASS Authored preload actual bootstrap: loading → ready/failed, overfeed review-only, missing module failed.');
+ console.log('PASS Authored preload actual bootstrap: loading → ready/failed, ordinary and review preload, missing module failed.');
 })().catch(err=>{console.error(err);process.exitCode=1});

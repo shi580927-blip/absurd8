@@ -341,7 +341,6 @@ const chefAuthored=window.ChefAuthoredScenes||null,chefAuthoredAssets=Object.cre
 let chefAuthoredWaitingId=null,chefFurPurr=null;
 // The production fallback remains available; explicit review waits for the authored artwork.
 for(const id of ['yarn','vase','overfeed','fur-rub','chair','butterfly']){
-  if((id==='overfeed'||id==='fur-rub')&&!visualReview)continue;
   chefAuthoredLoadState[id]=chefAuthored?'loading':'failed';
   if(chefAuthored)chefAuthored.load(id).then(assets=>{chefAuthoredAssets[id]=assets;chefAuthoredLoadState[id]='ready';refreshChefAuthoredReviewStatus(id)}).catch(()=>{chefAuthoredLoadState[id]='failed';refreshChefAuthoredReviewStatus(id)});
 }
@@ -880,7 +879,7 @@ function resumeGameAfterAd(){if(!adPlaying)return;adPlaying=false;EventDirector.
 function scheduleRoomEvent(first=false){clearTimeout(roomEventTimer);roomEventTimer=setTimeout(()=>{if(!EventDirector.canRunIdle()){scheduleRoomEvent();return}const event=roomEvents[Math.floor(Math.random()*roomEvents.length)],toy=$('roomEvent');toy.innerHTML=`<img src="${event.img}" alt="">`;toy.dataset.phrase=gameLanguage==='en'?event.enPhrase:event.phrase;toy.dataset.sound=event.sound;toy.style.setProperty('--event-x',`${12+Math.random()*72}%`);toy.style.setProperty('--event-y',`${30+Math.random()*38}%`);toy.classList.add('show');setTimeout(()=>{if(toy.classList.contains('show')){toy.classList.remove('show');scheduleRoomEvent()}},9000)},first?5000:18000+Math.random()*18000)}
 const chefAntics={
   'fur-rub':{
-    enabled:true,minLevel:1,type:'authored-scene',reviewOnly:true,
+    enabled:true,minLevel:1,type:'authored-scene',
     phrase:['Шеф проявляет нежность.','Chef is showing affection.'],
     closing:['Насажаю тебе шерсти на штаны. Это бесплатно.','I will put fur all over your trousers. Free of charge.']
   },
@@ -937,7 +936,7 @@ const chefAntics={
     thought:['Просьбы сделать потише не принимаются.','Requests to turn it down are not accepted.'],reaction:'happy'
   },
   overfeed:{
-    enabled:true,minLevel:1,type:'authored-scene',reviewOnly:true,
+    enabled:true,minLevel:1,type:'authored-scene',
     phrase:['Бабушка: «Котик похудел, котика никто не кормит!»','Grandma: “Kitty has lost weight. Nobody feeds the poor thing!”'],closing:['Бабушка: «Одни косточки остались. Где-то глубоко внутри».','Grandma: “Nothing but skin and bones. Somewhere deep inside.”']
   },
   chair:{
@@ -1365,6 +1364,8 @@ function runChefAntic(id='fur-rub',{manualReview=false}={}){
     chefAuthoredWaitingId=chefAuthoredLoadState[id]==='loading'?id:null;
     $('phrase').textContent=reviewWait;return false;
   }
+  if(id==='overfeed'&&!(visualReview&&manualReview)&&!(state.counts?.grandma>0))return false;
+  if(antic.type==='authored-scene'&&!authored)return false;
   if(!EventDirector.canStartMajor('chef-antic',{manualReview}))return false;
   if(antic.type==='butterfly'&&!authored&&!chefButterflyReady()){
     if(testMode)$('phrase').textContent=L('Спрайты погони ещё загружаются.','Chase sprites are still loading.');
@@ -1417,7 +1418,7 @@ function availableChefAntics(){
   const level=currentLevel()+1;
   return Object.keys(chefAntics).filter(id=>{
     const antic=chefAntics[id];
-    return antic.enabled!==false&&!antic.reviewOnly&&level>=(antic.minLevel||1)&&(!antic.frames||chefAnticAtlasReady)&&(antic.type!=='butterfly'||!!chefAuthoredAssets[id]||chefButterflyReady())&&(antic.type!=='prop-scene'||!!chefAuthoredAssets[id]||chefPropSceneReady())&&(antic.type!=='tail-v05'||!!chefTailV05Assets)
+    return antic.enabled!==false&&!antic.reviewOnly&&level>=(antic.minLevel||1)&&(id!=='overfeed'||state.counts?.grandma>0)&&(antic.type!=='authored-scene'||!!chefAuthoredAssets[id])&&(!antic.frames||chefAnticAtlasReady)&&(antic.type!=='butterfly'||!!chefAuthoredAssets[id]||chefButterflyReady())&&(antic.type!=='prop-scene'||!!chefAuthoredAssets[id]||chefPropSceneReady())&&(antic.type!=='tail-v05'||!!chefTailV05Assets)
   })
 }
 function pickChefAntic(){
