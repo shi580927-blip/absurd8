@@ -2,8 +2,9 @@ const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
 const code=fs.readFileSync('game.js','utf8');
 function harness(){
   const nodes=new Map(),el=id=>{if(!nodes.has(id)){const c=new Set();nodes.set(id,{dataset:{},classList:{add:x=>c.add(x),remove:x=>c.delete(x),contains:x=>c.has(x)},setAttribute(){}})}return nodes.get(id)};
-  let now=1000000,callbacks,rewards=0,paused=false,otherPanel=false;
-  const context={Date:{now:()=>now},Math,document:{documentElement:el('html'),querySelector(selector){
+  let now=1000000,callbacks,rewards=0,paused=false,otherPanel=false,seq=0;
+  const timers=new Map();const advance=n=>{now+=n;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn()}};
+  const context={Date:{now:()=>now},Math,setTimeout(fn,ms){timers.set(++seq,{fn,at:now+ms});return seq},clearTimeout:id=>timers.delete(id),document:{documentElement:el('html'),querySelector(selector){
     if(selector.includes('.game.layout-mode'))return otherPanel||(!selector.includes(':not(#foodShop)')&&el('foodShop').classList.contains('open'))?el('foodShop'):null;
     if(selector==='.shop.open')return el('foodShop').classList.contains('open')?el('foodShop'):null;
     if(selector==='.game')return el('game');return null;
@@ -13,7 +14,7 @@ function harness(){
   vm.createContext(context);
   vm.runInContext(code.slice(code.indexOf('const EVENT_DIRECTOR_CONFIG='),code.indexOf('\nlet chefAnticRunning')),context);
   vm.runInContext(code.slice(code.indexOf('function showRewardedAction('),code.indexOf('\nfunction mainRewardedAdClick')),context);
-  return {context,el,run:s=>vm.runInContext(s,context),advance:n=>now+=n,cb:()=>callbacks,reward:()=>rewards,request(){context.reward=()=>rewards++;this.run("showRewardedAction({event:'treat_unlock',sourcePanel:'foodShop',onReward:reward,success:'ok'})")}};
+  return {context,el,run:s=>vm.runInContext(s,context),advance,cb:()=>callbacks,reward:()=>rewards,request(){context.reward=()=>rewards++;this.run("showRewardedAction({event:'treat_unlock',sourcePanel:'foodShop',onReward:reward,success:'ok'})")}};
 }
 for(const outcome of ['reward','cancel','error']){
   const h=harness();h.el('foodShop').classList.add('open');h.request();assert.ok(h.cb(),'food menu must allow requested ad');assert.equal(h.run('EventDirector.activeEvent'),'ad');assert.equal(h.el('foodShop').classList.contains('open'),false);
@@ -41,4 +42,8 @@ for(const antic of ['sleep','groom','sing']){const h=harness();h.run("EventDirec
 }
 {const h=harness();h.context.ysdk.adv.showRewardedVideo=()=>{throw Error('SDK failure')};h.el('foodShop').classList.add('open');h.request();assert.equal(h.context.adRequestPending,false);assert.equal(h.run('EventDirector.major'),null);assert.ok(h.el('foodShop').classList.contains('open'))}
 {const h=harness();h.request();const original=h.cb();h.request();assert.equal(h.cb(),original)}
+// Missing terminal callbacks must not keep the player permanently paused.
+{const h=harness();h.el('foodShop').classList.add('open');h.request();const old=h.cb();h.advance(29999);assert.equal(h.context.adRequestPending,true);h.advance(1);assert.equal(h.context.adRequestPending,false);assert.equal(h.run('EventDirector.major'),null);assert(h.el('foodShop').classList.contains('open'));old.onRewarded();old.onClose();assert.equal(h.reward(),0)}
+{const h=harness();h.request();const old=h.cb();old.onOpen();h.advance(30000);assert.equal(h.context.adRequestPending,true);h.advance(150000);assert.equal(h.context.adRequestPending,false);old.onRewarded();assert.equal(h.reward(),0)}
+{const h=harness();h.request();const old=h.cb();old.onOpen();old.onRewarded();h.advance(180000);assert.equal(h.context.adRequestPending,false);assert.equal(h.reward(),1);old.onRewarded();old.onClose();assert.equal(h.reward(),1)}
 console.log('Live Chef A: food rewarded, cancellation/errors, exactly-once rewards, locks and cooldowns PASS');
