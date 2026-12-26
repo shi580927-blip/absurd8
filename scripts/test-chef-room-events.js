@@ -16,6 +16,8 @@ function harness({language='ru',random=.05}={}){
  run(code.slice(code.indexOf('const EVENT_DIRECTOR_CONFIG='),code.indexOf('\nlet chefAnticRunning')));
  run(code.slice(code.indexOf('function startGameplay(){'),code.indexOf('function announceGameReady(){')));
  run(code.slice(code.indexOf('function handlePlatformPause(){'),code.indexOf('function normalizeCloudState(){')));
+ // Use the real V26 satiety rearm helper along with the actual event handler.
+ run(code.slice(code.indexOf('const SATIETY_REARM_AT='),code.indexOf('function satietyAwardCard(')));
  const startRoomBlock=code.indexOf('const ROOM_EVENT_LIFETIME=');
  run(code.slice(startRoomBlock,code.indexOf('\n',code.indexOf('function resumeGameAfterAd(){',startRoomBlock))));
  // The production click target, not a pure model method.
@@ -63,12 +65,12 @@ function harness({language='ru',random=.05}={}){
 // V24: exact mood delta at the same completed claim, no extra mood from partial/cancelled events.
 {
  const h=harness();h.c.state.care={mood:40,hunger:61,rest:75};
- h.start('yarn');h.click();assert.equal(h.c.state.care.mood,40);h.click();h.advance(240);h.click();assert.equal(h.c.state.care.mood,40);
- h.advance(240);h.click();assert.equal(h.c.state.care.mood,42);assert.equal(h.c.state.food,98);assert.equal(h.saveCount(),1);
- assert.equal(h.el('floaters').children[0].children[0].textContent,'Настроение +2');h.click();assert.equal(h.c.state.care.mood,42);
- for(const id of ['mouse','fish','slipper']){let old=h.c.state.care.mood,before=h.c.state.food;h.start(id);h.click();assert.equal(h.c.state.care.mood,old+2);assert.equal(h.c.state.food,before+48);h.click();assert.equal(h.c.state.care.mood,old+2)}
- h.start('feather');h.click();assert.equal(h.c.state.care.mood,48);assert.equal(h.c.state.food,50+5*48);assert.equal(h.el('floaters').children.at(-1).children.length,0);
- assert.equal(h.c.state.care.hunger,61);assert.equal(h.c.state.care.rest,75);
+ h.start('yarn');h.click();assert.equal(h.c.state.care.mood,40);assert.equal(h.c.state.care.hunger,61);h.click();h.advance(240);h.click();assert.equal(h.c.state.care.mood,40);assert.equal(h.c.state.care.hunger,61);
+ h.advance(240);h.click();assert.equal(h.c.state.care.mood,42);assert.equal(h.c.state.care.hunger,59);assert.equal(h.c.state.food,98);assert.equal(h.saveCount(),1);
+ assert.equal(h.el('floaters').children[0].children[0].textContent,'Настроение +2');assert.equal(h.el('floaters').children[0].children[1].textContent,'Сытость −2');h.click();assert.equal(h.c.state.care.mood,42);assert.equal(h.c.state.care.hunger,59);
+ for(const id of ['mouse','fish','slipper']){let old=h.c.state.care.mood,before=h.c.state.food,satiety=h.c.state.care.hunger;h.start(id);h.click();assert.equal(h.c.state.care.mood,old+2);assert.equal(h.c.state.food,before+48);assert.equal(h.c.state.care.hunger,satiety-2);h.click();assert.equal(h.c.state.care.mood,old+2);assert.equal(h.c.state.care.hunger,satiety-2)}
+ h.start('feather');h.click();assert.equal(h.c.state.care.mood,48);assert.equal(h.c.state.food,50+5*48);assert.equal(h.el('floaters').children.at(-1).children.length,1);assert.equal(h.el('floaters').children.at(-1).children[0].textContent,'Сытость −2');
+ assert.equal(h.c.state.care.hunger,51);assert.equal(h.c.state.care.rest,75);
 }
 {
  const h=harness({language:'en'});h.c.state.care={mood:99};h.start('fish');h.click();assert.equal(h.c.state.care.mood,100);assert.equal(h.el('floaters').children.at(-1).children[0].textContent,'Mood +1');
@@ -76,11 +78,28 @@ function harness({language='ru',random=.05}={}){
  h.c.state.care.mood=98.4;h.start('fish');h.click();assert.equal(h.c.state.care.mood,100);assert.equal(h.el('floaters').children.at(-1).children[0].textContent,'Mood +2');
 }
 {
- const h=harness();h.c.state.care={mood:50};h.start('yarn');h.click();h.advance(9000);assert.equal(h.c.state.care.mood,50);
+ const h=harness();h.c.state.care={mood:50,hunger:60};h.start('yarn');h.click();h.advance(9000);assert.equal(h.c.state.care.mood,50);assert.equal(h.c.state.care.hunger,60);
  h.start('yarn');h.click();h.run('pauseGameForAd()');h.click();h.run('resumeGameAfterAd()');assert.equal(h.c.state.care.mood,50);
  h.start('fish');h.run("EventDirector.begin('level')");h.click();h.run("EventDirector.end('level')");assert.equal(h.c.state.care.mood,50);
- h.start('mouse');h.menu(true);h.step();h.click();h.menu(false);assert.equal(h.c.state.care.mood,50);assert.equal(h.c.state.food,50);
- let starts=0;h.c.runChefAntic=()=>{starts++;return true};h.start('slipper');h.click();assert.equal(h.c.state.care.mood,52);h.click();assert.equal(h.c.state.care.mood,52);assert.equal(starts,1);assert.equal(h.c.state.food,98);
+ h.start('mouse');h.menu(true);h.step();h.click();h.menu(false);assert.equal(h.c.state.care.mood,50);assert.equal(h.c.state.care.hunger,60);assert.equal(h.c.state.food,50);
+ let starts=0;h.c.runChefAntic=()=>{starts++;return true};h.start('slipper');h.click();assert.equal(h.c.state.care.mood,52);assert.equal(h.c.state.care.hunger,58);h.click();assert.equal(h.c.state.care.mood,52);assert.equal(h.c.state.care.hunger,58);assert.equal(starts,1);assert.equal(h.c.state.food,98);
+}
+// Displayed fullness can be 99 at raw 99.6 until an actual first full meal.
+{const h=harness();h.c.state.care={mood:50,hunger:99.6};h.start('fish');h.click();assert.equal(h.c.state.care.hunger,97.6);assert.equal(h.el('floaters').children.at(-1).children[1].textContent,'Сытость −1')}
+// Actual visible cost near floor, legacy invalid stats, and V26 rearm without
+// a free new satiety achievement or any change to the original fish reward.
+{
+ const h=harness({language:'en'});h.c.state.care={mood:100,hunger:18.8,rest:75};h.start('mouse');h.click();
+ assert.equal(h.c.state.care.hunger,18);assert.equal(h.el('floaters').children.at(-1).children[0].textContent,'Fullness −1');
+ h.start('fish');h.click();assert.equal(h.c.state.care.hunger,18);assert.equal(h.el('floaters').children.at(-1).children.length,0);
+ h.c.state.care.hunger=17;h.start('feather');h.click();assert.equal(h.c.state.care.hunger,17);
+ h.c.state.care.hunger=NaN;h.start('mouse');h.click();assert(Number.isNaN(h.c.state.care.hunger));assert.equal(h.c.state.care.rest,75);
+}
+{
+ const h=harness();h.c.state.care={mood:50,hunger:87,rest:50,satietyAward:{level:1,armed:false,lastComment:0,migrationChecked:true}};
+ h.start('feather');h.click();assert.equal(h.c.state.care.hunger,85);assert.equal(h.c.state.care.satietyAward.armed,true);assert.equal(h.c.state.care.satietyAward.level,1);
+ assert.equal(h.c.state.care.mood,50);assert.equal(h.c.state.food,98);assert.equal(h.c.state.total,148);assert.equal(h.saveCount(),1);
+ h.c.state.care.hunger=100;h.c.state.care.satietyAward.armed=false;h.start('mouse');h.click();assert.equal(h.c.state.care.hunger,98);assert.equal(h.c.state.care.satietyAward.armed,false);
 }
 const css=fs.readFileSync(require('node:path').join(__dirname,'..','style.css'),'utf8');assert(css.includes('roomFeatherDrift'));assert(css.includes('room-event-progress'));assert(css.includes('prefers-reduced-motion:reduce'));
-console.log('PASS actual room events: initial cadence, weighted selection, 3-tap yarn and single reward/fact, mouse moves through three positions, one-tap fish/slipper/feather, EN copy, timeout and stale callback isolation, menu/major/pause/ad cancellation and resume; V24 completed-event mood, cap, RU/EN floater, no duplicate or cancelled gains.');
+console.log('PASS actual room events: initial cadence, weighted selection, 3-tap yarn and single reward/fact, mouse moves through three positions, one-tap fish/slipper/feather, EN copy, timeout and stale callback isolation, menu/major/pause/ad cancellation and resume; V24 completed-event mood, cap, RU/EN floater, no duplicate or cancelled gains; V27 active toy satiety cost once, no incomplete cost, floor, visible RU/EN loss and fullness achievement rearm.');

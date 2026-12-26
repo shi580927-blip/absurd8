@@ -129,7 +129,7 @@ ChefEconomy.normalize(state,Date.now());
 if(forcedTestLevel>=0){state.total=levels[forcedTestLevel].at;state.food=Math.max(state.food,state.total);state.outfit=null}
 const freshCare={hunger:82,mood:78,rest:80,last:Date.now(),nextRequest:Date.now(),request:null,bonusUntil:0};
 state.care={...freshCare,...(state.care||{})};
-let sceneWishView=!!state.care.sceneWish,activeSceneWishToken=null;
+let sceneWishView=!!(state.care.sceneWish||state.care.lastSceneWish),activeSceneWishToken=null;
 if(state.artVersion!==2){state.outfit=null;state.artVersion=2}
 const $=id=>document.getElementById(id);
 function alignIncomeToPrimaryCounter(){
@@ -185,7 +185,7 @@ const CARE_SCENE_WISHES={
   yarn:{level:5,key:'mood',points:12,image:'mood-yarn.png',title:['Шеф задумал игру с клубком','Chef wants to play with yarn'],action:['Подать клубок','Bring the yarn']},
   overfeed:{level:1,grandma:true,key:'hunger',points:12,image:'satiety-bowl.png',title:['Шеф желает бабушкин пир','Chef wants Grandma’s feast'],action:['Позвать бабушку','Call Grandma']}
 };
-const CARE_SCENE_INTERVAL=30*60*1000;
+const CARE_SCENE_INTERVAL=30*60*1000,CARE_PLAY_HUNGER_COST=3;
 const careWishDef=id=>Object.hasOwn(CARE_SCENE_WISHES,id)?CARE_SCENE_WISHES[id]:null;
 // Care cards show rounded percentages. Promise only the gain visible on that scale.
 function careWishVisibleGain(def){
@@ -266,35 +266,52 @@ function completeCareSceneWish(id,cancelled){
   const before=c[def.key],gain=careWishVisibleGain(def);c[def.key]=Math.min(100,before+def.points);
   c.lastSceneWish={id:wish.id,scene:id,gain,at:Date.now()};
   c.sceneWish=null;c.nextSceneWishAt=Date.now()+CARE_SCENE_INTERVAL;
-  if(def.key==='hunger'&&c[def.key]>before&&typeof recordSatietyFeeding==='function')recordSatietyFeeding(before);
+  if(def.key==='hunger'){
+    if(c[def.key]>before&&typeof recordSatietyFeeding==='function')recordSatietyFeeding(before);
+    // A real already-full completed wish can repair an unrecorded first tier;
+    // manual scene preview, cancellation and repeated completion have no token.
+    else if(c.hunger===100&&typeof repairSatietyFromCompletedWish==='function')repairSatietyFromCompletedWish();
+  }
+  // Active toy wishes consume a little energy only at the verified completion token.
+  if((id==='butterfly'||id==='yarn')&&Number.isFinite(c.hunger)&&c.hunger>18){
+    c.hunger=Math.max(18,c.hunger-CARE_PLAY_HUNGER_COST);satietyProgress();
+  }
   save();return true;
 }
 function renderCareSceneWish(opened,markSeen){
-  const c=state.care,wish=c.sceneWish||c.lastSceneWish,def=wish&&careWishDef(wish.scene),tab=$('wishTab'),mock=$('wishMockAd');
-  tab.hidden=!def;tab.textContent=sceneWishView?L('Показать желание по еде','Show food wish'):L('Показать желание заботы','Show care wish');
-  mock.hidden=true;$('wishFood').disabled=false;
+  const c=state.care,wish=c.sceneWish,def=wish&&careWishDef(wish.scene),tab=$('wishTab'),mock=$('wishMockAd');
+  // History is retained for wish rotation and satiety migration, never displayed as an active wish.
+  tab.hidden=false;tab.textContent=sceneWishView?L('Показать желание по еде','Show food wish'):L('Показать желание заботы','Show care wish');
+  mock.hidden=true;mock.disabled=true;$('wishFood').disabled=false;
   $('chefWishReward').querySelector('img').hidden=false;
-  if(!def){sceneWishView=false;return}
   if(!sceneWishView)return;
-  const completed=!c.sceneWish,unlocked=careSceneUnlocked(wish.scene,true),ready=!!chefAuthoredAssets[wish.scene],earlyOffer=!completed&&careWishCanOfferEarlyAccess(wish),adCooldown=Math.max(0,AD_WATCH_COOLDOWN-(Date.now()-lastAdWatch)),canWatch=earlyOffer&&ready&&!adRequestPending&&!chefAnticRunning&&(testMode||!!ysdk?.adv?.showRewardedVideo&&adCooldown===0),cooling=!visualReview&&Date.now()<EventDirector.nextMajorAllowedAt;
-  if(opened||markSeen)c.seenSceneWishId=wish.id;
   $('chefWishTitle').textContent=L('🐾 Желание заботы','🐾 Care Wish');
+  if(!def){
+    $('chefWishImage').src='assets/images/ui/care/chef-monocle.png';$('chefWishImage').alt='';
+    $('chefWishQuote').textContent=L('«Пока распоряжений по заботе нет.»','“No care orders for now.”');
+    $('chefWishName').textContent=L('Сейчас желаний заботы нет.','No care wishes right now.');
+    $('chefWishTask').textContent=L('Новое желание появится здесь, когда Шеф его загадает.','Chef’s next wish will appear here.');
+    $('chefWishProgress').textContent='';$('chefWishProgress').hidden=true;$('chefWishProgress').classList.remove('completed');
+    $('chefWishReward').hidden=true;$('chefWishReward').querySelector('b').textContent='';
+    $('wishFood').hidden=true;$('wishFood').disabled=true;$('wishFood').textContent='';
+    $('chefWishHint').textContent=L('Шеф сообщит о новом желании.','Chef will let you know when he has a new wish.');
+    return;
+  }
+  const unlocked=careSceneUnlocked(wish.scene,true),ready=!!chefAuthoredAssets[wish.scene],earlyOffer=careWishCanOfferEarlyAccess(wish),adCooldown=Math.max(0,AD_WATCH_COOLDOWN-(Date.now()-lastAdWatch)),canWatch=earlyOffer&&ready&&!adRequestPending&&!chefAnticRunning&&(testMode||!!ysdk?.adv?.showRewardedVideo&&adCooldown===0),cooling=!visualReview&&Date.now()<EventDirector.nextMajorAllowedAt;
+  if(opened||markSeen)c.seenSceneWishId=wish.id;
   $('chefWishImage').src='assets/images/ui/care/'+def.image;$('chefWishImage').alt=L(...def.title);
   $('chefWishQuote').textContent=L('«Минутка внимания для Шефа!»','“A minute of attention for Chef!”');
   $('chefWishName').textContent=L(...def.title);
-  $('chefWishTask').textContent=completed?L('Сценка завершена.','Scene completed.'):earlyOffer?L(`Бесплатно с уровня ${def.level}; ранний доступ по желанию.`,`Free from level ${def.level}; optional early access.`):L('Досмотри сценку до конца.','Watch the scene to the end.');
-  $('chefWishProgress').textContent=completed?L('Выполнено · 1/1','Completed · 1/1'):L('Прогресс: 0/1','Progress: 0/1');
-  $('chefWishProgress').classList.toggle('completed',completed);
+  $('chefWishTask').textContent=earlyOffer?L(`Бесплатно с уровня ${def.level}; ранний доступ по желанию.`,`Free from level ${def.level}; optional early access.`):L('Досмотри сценку до конца.','Watch the scene to the end.');
+  $('chefWishProgress').textContent=L('Прогресс: 0/1','Progress: 0/1');$('chefWishProgress').hidden=false;
+  $('chefWishProgress').classList.remove('completed');
   $('chefWishReward').hidden=false;$('chefWishReward').querySelector('img').hidden=true;
-  const stat=def.key==='mood'?L('настроение','mood'):L('сытость','fullness'),gain=completed?wish.gain:careWishVisibleGain(def);
-  const fullCopy=completed?(def.key==='mood'?L('Настроение уже было 100%','Mood was already 100%'):L('Сытость уже была 100%','Fullness was already 100%')):
-    (def.key==='mood'?L('Настроение уже 100%','Mood is already 100%'):L('Сытость уже 100%','Fullness is already 100%'));
-  $('chefWishReward').querySelector('b').textContent=gain>0?(completed?L(`Получено: ${stat} +${gain}`,`Received: ${stat} +${gain}`):L(`Награда: ${stat} до +${gain}`,`Reward: ${stat} up to +${gain}`)):
-    gain===0?fullCopy:L('Сценка завершена','Scene completed');
-  $('wishFood').hidden=completed;$('wishFood').disabled=earlyOffer?adRequestPending:!unlocked||!ready||chefAnticRunning||cooling||adRequestPending;$('wishFood').textContent=earlyOffer?L('Другое бесплатное желание','Another free wish'):L(...def.action);
+  const stat=def.key==='mood'?L('настроение','mood'):L('сытость','fullness'),gain=careWishVisibleGain(def);
+  const fullCopy=def.key==='mood'?L('Настроение уже 100%','Mood is already 100%'):L('Сытость уже 100%','Fullness is already 100%');
+  $('chefWishReward').querySelector('b').textContent=gain>0?L(`Награда: ${stat} до +${gain}`,`Reward: ${stat} up to +${gain}`):fullCopy;
+  $('wishFood').hidden=false;$('wishFood').disabled=earlyOffer?adRequestPending:!unlocked||!ready||chefAnticRunning||cooling||adRequestPending;$('wishFood').textContent=earlyOffer?L('Другое бесплатное желание','Another free wish'):L(...def.action);
   mock.hidden=!earlyOffer;mock.disabled=!canWatch;mock.textContent=testMode?L('Тест: имитация рекламы','Test: mock ad'):L('Ранний доступ за рекламу','Watch ad for early access');
-  $('chefWishHint').textContent=completed?(gain===0?L('Шеф повеселился. Новое желание появится позже.','Chef had fun. A new wish will appear later.'):L('Новое желание появится позже.','A new wish will appear later.')):
-    earlyOffer?(!ready?L('Сценка ещё загружается. Можно выбрать бесплатное желание.','The scene is loading. You can choose a free wish.'):
+  $('chefWishHint').textContent=earlyOffer?(!ready?L('Сценка ещё загружается. Можно выбрать бесплатное желание.','The scene is loading. You can choose a free wish.'):
       !testMode&&!ysdk?.adv?.showRewardedVideo?L('Реклама недоступна на этой площадке. Бесплатный путь остаётся.','Ads are unavailable here. The free route remains.'):
       !testMode&&adCooldown>0?L(`Реклама через ${Math.ceil(adCooldown/1000)} сек. Бесплатный путь остаётся.`,`Ad in ${Math.ceil(adCooldown/1000)} sec. The free route remains.`):
       L('Реклама необязательна. Можно дождаться уровня.','Ads are optional. You can wait for the level.')):
@@ -319,7 +336,7 @@ function renderChefWish(markSeen=false){
   $('wishFood').hidden=!valid||completed;
   $('chefWishName').textContent=valid?L(`Хочет: ${itemName(carpetFood[wish.index])}`,`Wants: ${itemName(carpetFood[wish.index])}`):L('Сейчас желаний по еде нет.','No food wishes right now.');
   $('chefWishTask').textContent=valid?L(`Задача: купить блюдо «${itemName(carpetFood[wish.index])}».`,`Task: buy “${itemName(carpetFood[wish.index])}”.`):L('Новое желание появится здесь, когда Шеф его загадает.','Chef’s next wish will appear here.');
-  $('chefWishProgress').textContent=valid?(completed?L('Выполнено · 1/1','Completed · 1/1'):L('Прогресс: 0/1','Progress: 0/1')):'';
+  $('chefWishProgress').textContent=valid?(completed?L('Выполнено · 1/1','Completed · 1/1'):L('Прогресс: 0/1','Progress: 0/1')):'';$('chefWishProgress').hidden=!valid;
   $('chefWishProgress').classList.toggle('completed',completed);
   $('chefWishQuote').textContent=valid?L(`«Мурр… Хочу “${itemName(carpetFood[wish.index])}”.»`,`“Purr… I want ${itemName(carpetFood[wish.index])}.”`):L('«Пока распоряжений по меню нет.»','“No menu orders for now.”');
   $('chefWishImage').src=valid?treatCardImage(carpetFood[wish.index]):'assets/images/ui/care/wish-purple-can.png';
@@ -841,7 +858,7 @@ async function initCloudSave(){
     if(!economyReady&&cloudState&&typeof cloudState==='object'&&(!hasValidLocalSave||(cloudState.last||0)>(state.last||0))){
       // Economy defaults come from this snapshot, never from a rejected local save.
       state={...state,...cloudState,laserCycle:cloudState.laserCycle??null,care:cloudState.care??null,offlineReserve:cloudState.offlineReserve??0,lastSeen:cloudState.lastSeen??cloudState.last,economyVersion:cloudState.economyVersion??0,milestones:cloudState.milestones??{},milestonePending:cloudState.milestonePending??[],activePlaySeconds:cloudState.activePlaySeconds??0,levelActiveSeconds:cloudState.levelActiveSeconds??{},levelCompletions:cloudState.levelCompletions??[]};
-      normalizeCloudState();sceneWishView=!!state.care.sceneWish;
+      normalizeCloudState();sceneWishView=!!(state.care.sceneWish||state.care.lastSceneWish);
       localStorage.setItem(saveKey,JSON.stringify(state));
       renderedLevel=currentLevel();
       updateCare();
@@ -978,11 +995,22 @@ function laserControlCopy(u,status=laserCycleStatus()){
   };
 }
 function setLaserText(el,text){if(el&&el.textContent!==text)el.textContent=text}
+function careLaserEligible(status=laserCycleStatus()){
+  return !status.blocked&&Number.isFinite(state.care?.mood)&&displayCareValue('mood')<100&&
+    !chefAnticRunning&&!zoomiesRunning&&!roomEventActive&&!adRequestPending&&!adPlaying;
+}
 function renderCareLaser(){
-  const u=upgrades.find(item=>item.id==='laser'),copy=laserControlCopy(u),button=$('careLaserBuy');
-  setLaserText($('careLaserLabel'),copy.label);setLaserText($('careLaserPrice'),copy.price);setLaserText($('careLaserBenefit'),copy.benefit);
-  button.disabled=copy.blocked;button.classList.toggle('locked',copy.blocked||state.food<price(u));
-  button.setAttribute('aria-label',`${copy.label} · ${copy.benefit} · ${copy.price}`);
+  const u=upgrades.find(item=>item.id==='laser'),status=laserCycleStatus(),button=$('careLaserBuy');
+  const eligible=careLaserEligible(status);button.hidden=!eligible;button.disabled=!eligible;
+  if(!eligible){
+    // Care makes an unobtrusive suggestion, not a limit or cooldown notice.
+    setLaserText($('careLaserLabel'),'');setLaserText($('careLaserPrice'),'');setLaserText($('careLaserBenefit'),'');
+    button.removeAttribute('aria-label');button.classList.remove('locked');return;
+  }
+  const label=status.active?L('Продлить лазер','Extend laser'):L('Купить лазер','Buy laser'),
+    benefit=L('+4% настроения · 5 мин.','+4% mood · 5 min.'),cost=`${format(price(u))} 🐟`;
+  setLaserText($('careLaserLabel'),label);setLaserText($('careLaserPrice'),cost);setLaserText($('careLaserBenefit'),benefit);
+  button.classList.toggle('locked',state.food<price(u));button.setAttribute('aria-label',`${label} · ${benefit} · ${cost}`);
 }
 function renderShopLaser(){
   const u=upgrades.find(item=>item.id==='laser'),status=laserCycleStatus(),copy=laserControlCopy(u,status),button=$('upgrades').querySelector('[data-id="laser"]');
@@ -1046,12 +1074,27 @@ function recordSatietyFeeding(before){
   if(before<=SATIETY_REARM_AT)p.armed=true;
   return earnSatietyTier();
 }
+function repairSatietyFromCompletedWish(now=Date.now()){
+  const c=state.care,p=satietyProgress(),wish=c.lastSceneWish;
+  if(p.level!==0||!wish||typeof wish!=='object'||Array.isArray(wish)||wish.scene!=='overfeed'||wish.gain!==0||typeof wish.id!=='string'||!wish.id.trim()||wish.id.length>128||!Number.isFinite(wish.at)||wish.at<=0||wish.at>now)return false;
+  // V24/V25 saved Math.round(after-before). A completed +0 overfeed proves
+  // the then-visible fullness was 100%, even though the stat may since have decayed.
+  // V26 can already have marked its snapshot migration checked: level zero plus
+  // the real completion record is sufficient evidence, not a second award cycle.
+  if(!earnSatietyTier())return false;
+  p.recoveredWishId=wish.id;
+  return true;
+}
 function settleSatietyAward(){
   // This is the selected local/cloud snapshot, BEFORE offline care decay.
-  // The old UI rounded 99.5–100 to 100%; honour that visible achievement once
-  // for legacy saves, without changing their actual stat. New cycles use exact cap.
+  // Exact full is evidence regardless of migration marker; only legacy saves
+  // also honour a rounded 100%. Neither recovery changes the actual stat.
   const c=state.care,legacy=!c.satietyAward||c.satietyAward.migrationChecked===false,p=satietyProgress();
-  if(legacy&&p.level===0&&Number.isFinite(c.hunger)&&c.hunger<=100&&Math.round(c.hunger)===100)earnSatietyTier();
+  if(p.level===0){
+    const currentFull=c.hunger===100,legacyFull=legacy&&Number.isFinite(c.hunger)&&c.hunger<=100&&Math.round(c.hunger)===100;
+    if(currentFull||legacyFull)earnSatietyTier();
+    else repairSatietyFromCompletedWish();
+  }
   p.migrationChecked=true;
 }
 const achievementQueue=[];
@@ -1136,7 +1179,7 @@ $('closeAwards').addEventListener('click',()=>showPanel(null,'openFeed'));
 $('openCare').addEventListener('click',()=>{showPanel('care');renderChefWish(true);save()});
 $('wishTab').addEventListener('click',()=>{sceneWishView=!sceneWishView;renderChefWish(true);save()});
 $('wishMockAd').addEventListener('click',requestCareWishEarlyAccess);
-$('wishFood').addEventListener('click',()=>{if(sceneWishView&&(state.care.sceneWish||state.care.lastSceneWish)){if(careWishCanOfferEarlyAccess()){chooseFreeCareWish();return}if(!startCareSceneWish())$('chefWishHint').textContent=L('Шеф пока занят. Попробуй чуть позже.','Chef is busy for now. Try again shortly.');return}const index=state.treatWish?.index;showPanel('foodShop','openFeed');if(Number.isInteger(index))requestAnimationFrame(()=>requestAnimationFrame(()=>focusWishedFood(index)))});
+$('wishFood').addEventListener('click',()=>{if(sceneWishView){if(!state.care.sceneWish)return;if(careWishCanOfferEarlyAccess()){chooseFreeCareWish();return}if(!startCareSceneWish())$('chefWishHint').textContent=L('Шеф пока занят. Попробуй чуть позже.','Chef is busy for now. Try again shortly.');return}const index=state.treatWish?.index;showPanel('foodShop','openFeed');if(Number.isInteger(index))requestAnimationFrame(()=>requestAnimationFrame(()=>focusWishedFood(index)))});
 $('closeCare').addEventListener('click',()=>showPanel(null,'openFeed'));
 function renderSettings(){const music=$('toggleMusic'),effects=$('toggleEffects');music.classList.toggle('enabled',state.music);effects.classList.toggle('enabled',state.sfx);music.querySelector('strong').textContent=state.music?L('ВКЛ','ON'):L('ВЫКЛ','OFF');effects.querySelector('strong').textContent=state.sfx?L('ВКЛ','ON'):L('ВЫКЛ','OFF')}
 $('openSettings').addEventListener('click',()=>{showPanel('settings');renderSettings()});
@@ -1244,6 +1287,7 @@ function purchaseUpgrade(u,b,sourcePanel='shop'){
   let laserStatus=null;
   if(u.id==='laser'){
     syncPausedTimers();laserStatus=laserCycleStatus();
+    if(sourcePanel==='care'&&(!careLaserEligible(laserStatus)||b?.hidden)){renderCareLaser();return false;}
     if(laserStatus.blocked){
       playSound('error');const when=laserWaitText(laserStatus.wait);
       const message=L(`Лазер: 3 из 3. Следующая покупка через ${when}.`,`Laser: 3 of 3. Next purchase in ${when}.`);
@@ -1279,16 +1323,28 @@ function purchaseUpgrade(u,b,sourcePanel='shop'){
   renderAd();b?.classList.add('nope');setTimeout(()=>b?.classList.remove('nope'),300);return false;
 }
 $('upgrades').addEventListener('click',e=>{const b=e.target.closest('.upgrade');if(!b)return;purchaseUpgrade(upgrades.find(x=>x.id===b.dataset.id),b)});
-$('careLaserBuy').addEventListener('click',()=>{if(!$('care').classList.contains('open'))return;purchaseUpgrade(upgrades.find(x=>x.id==='laser'),$('careLaserBuy'),'care')});
+$('careLaserBuy').addEventListener('click',()=>{if(!$('care').classList.contains('open')||$('careLaserBuy').hidden)return;purchaseUpgrade(upgrades.find(x=>x.id==='laser'),$('careLaserBuy'),'care')});
 // Small room toys share the old random-bonus reward, independently of major scenes.
 const ROOM_EVENT_LIFETIME=9000,ROOM_EVENT_TAP_GAP=240,ROOM_EVENT_MOUSE_STEP=1400;
 const ROOM_EVENT_MOOD_BONUS=2,ROOM_EVENT_MOOD_TOYS=new Set(['yarn','mouse','slipper','fish']);
+const ROOM_EVENT_HUNGER_COST=2,ROOM_EVENT_HUNGER_FLOOR=18,ROOM_EVENT_ACTIVE_TOYS=new Set(['yarn','mouse','slipper','feather','fish']);
 function awardRoomEventMood(id){
   // The current Tamagotchi care state is integrated into the main room.
   // Return the visible gain on its rounded percentage scale, not a fictional +2 at the cap.
   const care=state.care;if(!ROOM_EVENT_MOOD_TOYS.has(id)||!Number.isFinite(care?.mood))return 0;
   const before=care.mood;care.mood=Math.min(100,before+ROOM_EVENT_MOOD_BONUS);
   return Math.max(0,Math.round(care.mood)-Math.round(before));
+}
+function spendRoomEventSatiety(id){
+  // Active play uses a little food energy, but never punishes an incomplete
+  // toy, generates extra rewards, or raises an already low legacy stat.
+  const care=state.care;
+  if(!ROOM_EVENT_ACTIVE_TOYS.has(id)||!Number.isFinite(care?.hunger)||care.hunger<=ROOM_EVENT_HUNGER_FLOOR)return 0;
+  const before=care.hunger,visibleBefore=displayCareValue('hunger',before);care.hunger=Math.max(ROOM_EVENT_HUNGER_FLOOR,before-ROOM_EVENT_HUNGER_COST);
+  // A real drop below the fullness reset threshold re-arms the existing
+  // achievement; the next real feeding, not this play, may earn its tier.
+  if(care.hunger<=SATIETY_REARM_AT)satietyProgress().armed=true;
+  return Math.max(0,visibleBefore-displayCareValue('hunger'));
 }
 const ROOM_MOUSE_POSITIONS=[[20,50],[76,42],[61,64]];
 const roomEvents=[
@@ -1389,8 +1445,10 @@ $('roomEvent').addEventListener('click',()=>{
   const bounds=toy.getBoundingClientRect();cancelRoomEvent();
   const reward=Math.max(10,perClick()*12);state.food+=reward;state.total+=reward;
   const moodGain=awardRoomEventMood(event.id);
+  const hungerSpent=spendRoomEventSatiety(event.id);
   const float=document.createElement('span');float.className='floater room-event-reward';float.textContent=`+${format(reward)} 🐟`;
   if(moodGain){const mood=document.createElement('span');mood.className='room-event-mood';mood.textContent=L(`Настроение +${moodGain}`,`Mood +${moodGain}`);float.append(mood)}
+  if(hungerSpent){const satiety=document.createElement('span');satiety.className='room-event-mood room-event-hunger';satiety.textContent=L(`Сытость −${hungerSpent}`,`Fullness −${hungerSpent}`);float.append(satiety)}
   float.style.left=`${bounds.left+bounds.width/2}px`;float.style.top=`${bounds.top+bounds.height/2}px`;
   $('floaters').append(float);setTimeout(()=>float.remove(),1500);
   if(event.id==='yarn'){

@@ -59,6 +59,38 @@ for(const lang of ['ru','en']){
   const saved=h.persisted();const r=setup('en',saved);r.finish();assert.equal(r.getProgress().level,1);assert.equal(r.getProgress().lastComment,saved.care.satietyAward.lastComment);
   assert.match(r.awards(),/Fullness · level 1.*Earned/);
 }
+// A V24/V25 completed overfeed +0 is historical evidence of visible fullness 100.
+// This also repairs V26 saves whose one-time snapshot migration already ran after decay.
+{
+  const wish={id:`${stamp-hour}:overfeed`,scene:'overfeed',gain:0,at:stamp-hour};
+  for(const progress of [undefined,{level:0,armed:true,lastComment:-1,migrationChecked:true}]){
+    const old=seed(92,{lastSceneWish:wish,...(progress?{satietyAward:progress}:{})}),h=setup('ru',old);h.finish();
+    const p=h.getProgress();assert.equal(p.level,1);assert.equal(p.recoveredWishId,wish.id);assert.equal(p.migrationChecked,true);assert.equal(p.armed,false);
+    assert(h.run('state.care.hunger')<=92&&h.run('state.care.hunger')>91.99);assert.equal(h.food(),old.food);assert.equal(h.total(),old.total);
+    assert.match(h.awards(),/Сытость · уровень 1.*Получено/);assert.deepEqual(h.persisted().care.lastSceneWish,wish);
+    const r=setup('en',h.persisted());r.finish();assert.deepEqual(r.getProgress(),p);assert.equal(r.run('repairSatietyFromCompletedWish()'),false);
+    assert.match(r.awards(),/Fullness · level 1.*Earned/);
+  }
+  // If fullness has fallen below the rearm threshold, the historical first tier
+  // still restores once and a later true full meal can earn the next normal tier.
+  const low=setup('ru',seed(76,{lastSceneWish:wish,satietyAward:{level:0,armed:true,lastComment:-1,migrationChecked:true}}));low.finish();assert.equal(low.getProgress().level,1);assert.equal(low.getProgress().armed,true);assert.equal(low.run('repairSatietyFromCompletedWish()'),false);
+  const existing={level:2,armed:false,lastComment:3,migrationChecked:true};
+  const already=setup('ru',seed(92,{lastSceneWish:wish,satietyAward:existing}));already.finish();assert.deepEqual(already.getProgress(),existing);
+  for(const bad of [{...wish,id:''},{...wish,id:'  '},{...wish,id:123},{...wish,id:undefined},{...wish,at:undefined},{...wish,at:0},{...wish,at:'123'},{...wish,at:stamp+hour},{...wish,gain:'0'},{...wish,gain:1},{...wish,gain:undefined},{...wish,scene:'yarn'},null]){
+    const h=setup('ru',seed(92,{lastSceneWish:bad,satietyAward:{level:0,armed:true,lastComment:-1,migrationChecked:true}}));h.finish();assert.equal(h.getProgress().level,0,JSON.stringify(bad));assert.equal(h.getProgress().recoveredWishId,undefined);
+  }
+  // Exact 100 itself is evidence, even if a V26 migration marker is already set.
+  const actual=setup('ru',seed(100,{satietyAward:{level:0,armed:true,lastComment:-1,migrationChecked:true}}));actual.finish();assert.equal(actual.getProgress().level,1);assert.equal(actual.getProgress().recoveredWishId,undefined);
+}
+// Already-full genuine completion (no increase) can restore only a missing first tier.
+{
+  const h=setup('ru',seed(82));h.finish();h.run("state.care.hunger=100;state.care.sceneWish={id:'full-wish',scene:'overfeed',createdAt:Date.now()};activeSceneWishToken=null");
+  assert.equal(h.run("completeCareSceneWish('overfeed',false)"),false);assert.equal(h.getProgress().level,0);
+  h.run("activeSceneWishToken={id:'full-wish',scene:'overfeed'}");assert.equal(h.run("completeCareSceneWish('overfeed',true)"),false);assert.equal(h.getProgress().level,0);
+  h.run("activeSceneWishToken={id:'full-wish',scene:'overfeed'}");assert.equal(h.run("completeCareSceneWish('overfeed',false)"),true);assert.equal(h.getProgress().level,1);assert.equal(h.getProgress().recoveredWishId,'full-wish');
+  assert.equal(h.run('state.care.hunger'),100);assert.equal(h.run('state.care.lastSceneWish.gain'),0);assert.equal(h.food(),1000);assert.equal(h.total(),100);
+  assert.equal(h.run("completeCareSceneWish('overfeed',false)"),false);assert.equal(h.getProgress().level,1);assert.equal(h.persisted().care.satietyAward.level,1);
+}
 // Finishing a manual overfeed/review without a real wish token never grants a tier.
 {
   const h=setup('ru',seed(90));h.finish();h.run("state.care.sceneWish={id:'wish',scene:'overfeed',createdAt:Date.now()};activeSceneWishToken=null");
@@ -79,5 +111,5 @@ for(const lang of ['ru','en']){
   h.context.fakePlayer={getData:async()=>({absurd8State:fresh}),setData:async()=>{}};
   h.run('ysdk={getPlayer:async()=>fakePlayer}');await h.run('initCloudSave()');h.finish();assert.equal(h.getProgress().level,0);assert(h.run('state.care.hunger')<66);
   assert.equal(h.run('SATIETY_JOKES.length'),10);assert.equal(h.run('new Set(SATIETY_JOKES.map(x=>x[0])).size'),10);assert.equal(h.run('new Set(SATIETY_JOKES.map(x=>x[1])).size'),10);
-  console.log('PASS satiety tier: actual treat/snack, genuine cap and safe rounding, saved rearm, legacy migration and selected cloud, no repeats/extra fish, RU/EN award card/toast, manual/cancel protection.');
+  console.log('PASS satiety tier: actual treat/snack, genuine cap and safe rounding, saved rearm, legacy migration and selected cloud, historical completed +0 overfeed recovery, no repeats/extra fish, RU/EN award card/toast, manual/cancel protection.');
 })().catch(err=>{console.error(err);process.exitCode=1});
