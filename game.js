@@ -8,6 +8,7 @@ const upgrades = [
   {id:'mouse', icon:'🐭', iconAsset:'assets/images/ui/perk-mouse.png', name:'Мышь на удалённой работе', desc:'+12 рыбов в секунду', base:720, cps:12},
   {id:'box', icon:'📦', iconAsset:'assets/images/ui/perk-box.png', name:'Коробка дороже квартиры', desc:'+250 рыбов в секунду', base:18000, cps:250}
 ];
+const LASER_PLAY_MS=5*60*1000,LASER_REST_MS=5*60*1000,LASER_MAX_PURCHASES=3;
 const levels=[
   {at:0,name:'Голодный стратег',scale:.84,img:'assets/images/cat-level-01.png'},
   {at:100,name:'Кот с личной миской',scale:1,filter:'brightness(1.09) saturate(1.03)',img:'assets/images/cat-level-02.png'},
@@ -119,6 +120,7 @@ if(!Number.isFinite(state.nextTreatWish)||state.nextTreatWish<=0)state.nextTreat
 if((state.saveVersion||0)<3&&state.counts.ministry>0)state.helperUntil.ministry=Date.now()+15*60*1000;
 if((state.saveVersion||0)<4&&state.counts.mouse>0)state.helperUntil.mouse=Date.now()+5*60*1000;
 if((state.saveVersion||0)<5&&state.counts.laser>0)state.helperUntil.laser=Date.now()+5*60*1000;
+normalizeLaserCycle();
 if((state.saveVersion||0)<6&&state.counts.box>0)state.helperUntil.box=Date.now()+10*60*1000;
 if(typeof state.music!=='boolean')state.music=state.sound!==false;
 if(typeof state.sfx!=='boolean')state.sfx=state.sound!==false;
@@ -639,12 +641,44 @@ function stepHelperStageForTest(kind,delta){
   $('phrase').textContent=`Тест: ${names[kind]?.[next]||'стадия'} · ${next+1}/${def.frames.length}.`;
   render(true)
 }
+// Laser sessions: three paid activations/renewals at most, then five minutes
+// without the laser. The prior active deadline is retained; no paid time or
+// cumulative upgrade level is removed when migrating an older save.
+function normalizeLaserCycle(now=Date.now()){
+  const raw=state.laserCycle,until=Number.isFinite(state.helperUntil.laser)?Math.max(0,state.helperUntil.laser):0;
+  state.helperUntil.laser=until;
+  const clock=Math.max(now,Number.isFinite(raw?.clock)?raw.clock:0);
+  let used=Number.isInteger(raw?.used)?Math.max(0,Math.min(LASER_MAX_PURCHASES,raw.used)):0;
+  if(until>0&&until+LASER_REST_MS>clock&&state.counts.laser>0){
+    // In a V24 save only the remaining paid time is known, not the exact
+    // history; conservatively count its outstanding five-minute portions.
+    if(!used)used=Math.min(LASER_MAX_PURCHASES,Math.max(1,Math.ceil((until-clock)/LASER_PLAY_MS)));
+  }else if(!until||until+LASER_REST_MS<=clock)used=0;
+  state.laserCycle={used,clock};
+}
+function syncLaserCycle(now,wasPaused){
+  if(!state.laserCycle)normalizeLaserCycle(now);
+  if(!Number.isFinite(state.helperUntil.laser))state.helperUntil.laser=0;
+  const cycle=state.laserCycle,previous=cycle.clock,effective=Math.max(now,previous),elapsed=effective-previous;
+  // Paid active time follows existing helper pause semantics. A rest period
+  // already started is real elapsed time and is not extended by a pause.
+  if(wasPaused&&elapsed&&state.helperUntil.laser>previous)state.helperUntil.laser+=elapsed;
+  cycle.clock=effective;
+  if(state.helperUntil.laser+LASER_REST_MS<=effective)cycle.used=0;
+}
+function laserCycleStatus(now=Date.now()){
+  const cycle=state.laserCycle,clock=Math.max(now,cycle?.clock||0),until=Number.isFinite(state.helperUntil.laser)?Math.max(0,state.helperUntil.laser):0;
+  const readyAt=until>0?until+LASER_REST_MS:0,used=readyAt>clock?(cycle?.used||0):0;
+  return {clock,until,readyAt,used,active:until>clock,blocked:used>=LASER_MAX_PURCHASES,wait:used>=LASER_MAX_PURCHASES?Math.max(0,readyAt-clock):0};
+}
+function laserWaitText(ms){const secs=Math.ceil(ms/1000);return `${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`}
 let timerCheckpoint=Date.now(),timersWerePaused=false;
 function syncPausedTimers(){
   const now=Date.now(),elapsed=Math.max(0,now-timerCheckpoint);
+  syncLaserCycle(now,timersWerePaused);
   if(timersWerePaused&&elapsed){
     const shift=(object,key)=>{if(object&&Number.isFinite(object[key])&&object[key]>timerCheckpoint)object[key]+=elapsed};
-    for(const map of [state.helperUntil,state.treatUntil])Object.keys(map||{}).forEach(key=>shift(map,key));
+    for(const map of [state.helperUntil,state.treatUntil])Object.keys(map||{}).forEach(key=>{if(map!==state.helperUntil||key!=='laser')shift(map,key)});
     shift(state,'adBonusUntil');shift(state,'nextTreatWish');shift(state.treatWish,'until');
     shift(state.care,'bonusUntil');shift(state.care,'nextRequest');shift(state.care,'nextSceneWishAt');
     if(state.care)state.care.last+=elapsed;
@@ -763,6 +797,7 @@ function handlePlatformResume(){platformPaused=false;startGameplay();ensureMusic
 function normalizeCloudState(){
   upgrades.forEach(u=>state.counts[u.id]??=0);
   state.helperUntil??={};
+  normalizeLaserCycle();
   state.treatUntil??={};
   if(!Array.isArray(state.adTreatUnlocks))state.adTreatUnlocks=[];
   if(!Array.isArray(state.earnedAchievements))state.earnedAchievements=achievements.filter(a=>a.done()).map(a=>a.name);
@@ -791,7 +826,7 @@ async function initCloudSave(){
     const cloudState=cloudData?.[CLOUD_SAVE_KEY];
     if(!economyReady&&cloudState&&typeof cloudState==='object'&&(!hasValidLocalSave||(cloudState.last||0)>(state.last||0))){
       // Economy defaults come from this snapshot, never from a rejected local save.
-      state={...state,...cloudState,care:cloudState.care??null,offlineReserve:cloudState.offlineReserve??0,lastSeen:cloudState.lastSeen??cloudState.last,economyVersion:cloudState.economyVersion??0,milestones:cloudState.milestones??{},milestonePending:cloudState.milestonePending??[],activePlaySeconds:cloudState.activePlaySeconds??0,levelActiveSeconds:cloudState.levelActiveSeconds??{},levelCompletions:cloudState.levelCompletions??[]};
+      state={...state,...cloudState,laserCycle:cloudState.laserCycle??null,care:cloudState.care??null,offlineReserve:cloudState.offlineReserve??0,lastSeen:cloudState.lastSeen??cloudState.last,economyVersion:cloudState.economyVersion??0,milestones:cloudState.milestones??{},milestonePending:cloudState.milestonePending??[],activePlaySeconds:cloudState.activePlaySeconds??0,levelActiveSeconds:cloudState.levelActiveSeconds??{},levelCompletions:cloudState.levelCompletions??[]};
       normalizeCloudState();sceneWishView=!!state.care.sceneWish;
       localStorage.setItem(saveKey,JSON.stringify(state));
       renderedLevel=currentLevel();
@@ -912,7 +947,35 @@ function focusWishedFood(index){
   requestAnimationFrame(()=>{card.classList.add('wish-focus');setTimeout(()=>card.classList.remove('wish-focus'),2600)});
 }
 function careCopy(key,value){const high=value>=75,medium=value>=45;if(key==='hunger')return high?[L('Отлично!','Excellent!'),L('Шеф сыт и доволен','Chef is full and content')]:medium?[L('Неплохо','Not bad'),L('Шеф не откажется от блюда','Chef would welcome a dish')]:[L('Пора кормить','Time to feed'),L('Шеф требует внимания к миске','Chef demands bowl attention')];if(key==='mood')return high?[L('Прекрасное!','Wonderful!'),L('Шеф в отличном настроении','Chef is in a wonderful mood')]:medium?[L('Спокойное','Calm'),L('Шеф сохраняет достоинство','Chef maintains his dignity')]:[L('Нужно порадовать','Needs cheering up'),L('Шефу не хватает развлечений','Chef needs entertainment')];return high?[L('Отлично!','Excellent!'),L('Шеф полон сил','Chef is full of energy')]:medium?[L('Нормально','Fine'),L('Шеф немного устал','Chef is a little tired')]:[L('Нужно отдохнуть','Needs rest'),L('Шефу пора подремать','Chef needs a nap')];}
-function renderCareLaser(){const u=upgrades.find(item=>item.id==='laser'),active=(state.helperUntil.laser||0)>Date.now(),button=$('careLaserBuy');$('careLaserLabel').textContent=active?L('Продлить лазер','Extend laser'):L('Купить лазер','Buy laser');$('careLaserPrice').textContent=`${format(price(u))} 🐟`;$('careLaserBenefit').textContent=L('+4% настроения · 5 мин.','+4% mood · 5 min.');button.classList.toggle('locked',state.food<price(u));}
+function laserControlCopy(u,status=laserCycleStatus()){
+  const used=`${status.used}/${LASER_MAX_PURCHASES}`;
+  if(status.blocked)return {
+    label:status.active?L('Лимит лазера','Laser limit'):L('Лазер отдыхает','Laser resting'),
+    benefit:status.active?L(`${used} · Затем отдых 5 мин.`,`${used} · Then 5 min rest`):L(`${used} · Перерыв`,`${used} · Rest break`),
+    price:L('Через ','In ')+laserWaitText(status.wait),
+    shopPrice:L('Снова через ','Available in ')+laserWaitText(status.wait),blocked:true
+  };
+  return {
+    label:status.active?L('Продлить лазер','Extend laser'):L('Купить лазер','Buy laser'),
+    benefit:L(`+4% настроения · 5 мин. · ${used}`,`+4% mood · 5 min. · ${used}`),
+    price:`${format(price(u))} 🐟`,
+    shopPrice:`${L('Купить','Buy')}: ${format(price(u))} 🐟`,blocked:false
+  };
+}
+function setLaserText(el,text){if(el&&el.textContent!==text)el.textContent=text}
+function renderCareLaser(){
+  const u=upgrades.find(item=>item.id==='laser'),copy=laserControlCopy(u),button=$('careLaserBuy');
+  setLaserText($('careLaserLabel'),copy.label);setLaserText($('careLaserPrice'),copy.price);setLaserText($('careLaserBenefit'),copy.benefit);
+  button.disabled=copy.blocked;button.classList.toggle('locked',copy.blocked||state.food<price(u));
+  button.setAttribute('aria-label',`${copy.label} · ${copy.benefit} · ${copy.price}`);
+}
+function renderShopLaser(){
+  const u=upgrades.find(item=>item.id==='laser'),status=laserCycleStatus(),copy=laserControlCopy(u,status),button=$('upgrades').querySelector('[data-id="laser"]');
+  if(!button)return;
+  button.disabled=copy.blocked;button.classList.toggle('locked',copy.blocked||state.food<price(u));
+  setLaserText(button.querySelector('.upgrade-copy small'),copy.blocked?`${itemDesc(u)} · ${copy.benefit}`:`${itemDesc(u)} · ${status.used}/${LASER_MAX_PURCHASES}`);
+  setLaserText(button.querySelector('.price'),copy.shopPrice);
+}
 function renderCare(updateTreats=false){updateCare();renderCareLaser();['hunger','mood','rest'].forEach(key=>{const value=Math.round(state.care[key]),[status,note]=careCopy(key,value),card=document.querySelector(`.care-card[data-care="${key}"]`);$(`${key}Value`).textContent=`${value}%`;$(`${key}Status`).textContent=status;$(`${key}Note`).textContent=note;card.dataset.level=value>=75?'high':value>=45?'medium':'low'});const request=state.care.request?careRequests[state.care.request]:null;renderChefWish();$('careRequestIcon').textContent=request?.icon||'🐾';$('careRequestTitle').textContent=request?(gameLanguage==='en'?request.enTitle:request.title):L('Шеф обдумывает пожелания','Chef Is Considering His Demands');$('careRequestText').textContent=request?(gameLanguage==='en'?request.enText:request.text):L('Он сообщит, когда потребуется персонал.','He will notify the staff when needed.');$('careAction').textContent=request?(gameLanguage==='en'?request.enAction:request.action):L('Ожидаем распоряжений','Awaiting orders');$('careAction').disabled=!request;const remaining=Math.max(0,state.care.bonusUntil-Date.now());$('careBonus').classList.toggle('active',remaining>0);$('careBonus').textContent=remaining>0?L(`Забота одобрена: доход ×2 ещё ${Math.ceil(remaining/60000)} мин.`,`Care approved: income ×2 for ${Math.ceil(remaining/60000)} more min.`):L('Бонус заботы пока не действует.','Care bonus is not active.');$('careSubtitle').textContent=L('Забота делает Шефа счастливее!','Care makes Chef happier!')}
 function currentLevel(){let i=0;levels.forEach((l,n)=>{if(state.total>=l.at)i=n});return i}
 const achievementQueue=[];
@@ -954,6 +1017,7 @@ function render(updatePanels=false){
   $('catBody').style.filter=chosen?.filter??level.filter??'';
   $('levelProgress').style.width=next?`${Math.min(100,(state.total-level.at)/(next.at-level.at)*100)}%`:'100%';
   if(updatePanels&&$('shop').classList.contains('open'))$('upgrades').innerHTML=upgrades.map(u=>`<button class="upgrade ${state.food<price(u)?'locked':''}" data-id="${u.id}"><span class="icon"><img src="${u.iconAsset}" alt="" draggable="false"><span class="upgrade-level">${L('Ур.','Lvl')} ${state.counts[u.id]}</span></span><span class="upgrade-copy"><b>${itemName(u)}</b><small>${itemDesc(u)}</small></span><span class="price">${L('Купить','Buy')}: ${format(price(u))} 🐟</span></button>`).join('');
+  if($('shop').classList.contains('open'))renderShopLaser();
   $('bowl').classList.toggle('upgraded',state.counts.bowl>0);
   [...$('foodDecor').children].forEach(item=>item.classList.toggle('visible',(state.treatUntil[+item.dataset.treatIndex]||0)>Date.now()));
   renderStagedHelper('grandma','grandmaHelper');
@@ -967,7 +1031,7 @@ function render(updatePanels=false){
   renderStagedHelper('mouse','mouseDecor');
   $('mouseDecor').classList.toggle('visible',stagedHelperVisible('mouse'));
   $('boxDecor').classList.toggle('visible',(state.helperUntil.box||0)>Date.now());
-  $('laserDecor').classList.toggle('visible',(state.helperUntil.laser||0)>Date.now());
+  $('laserDecor').classList.toggle('visible',laserCycleStatus().active);
   const hasMinistry=(state.helperUntil.ministry||0)>Date.now();
   $('certificateDecor').classList.toggle('visible',hasMinistry);
   $('foodPileDecor').classList.toggle('visible',hasMinistry);
@@ -1101,14 +1165,27 @@ $('rewardedAd').addEventListener('click',openBoostOffer);
 $('outfits').addEventListener('click',e=>{const card=e.target.closest('.outfit-card');if(!card)return;const outfit=outfits.find(o=>o.id===card.dataset.outfit);if(currentLevel()<outfit.unlock){$('phrase').textContent=L('Шеф ещё не заслужил этот наряд. Хотя он с этим не согласен.','Chef has not earned this outfit yet. He strongly disagrees.');return}state.outfit=outfit.id;$('phrase').textContent=L(`Шеф выбрал: «${itemName(outfit)}». Публика может аплодировать.`,`Chef chose “${itemName(outfit)}”. The audience may applaud.`);save();render(true)});
 function purchaseUpgrade(u,b,sourcePanel='shop'){
   if(!u)return false;
+  let laserStatus=null;
+  if(u.id==='laser'){
+    syncPausedTimers();laserStatus=laserCycleStatus();
+    if(laserStatus.blocked){
+      playSound('error');const when=laserWaitText(laserStatus.wait);
+      const message=L(`Лазер: 3 из 3. Следующая покупка через ${when}.`,`Laser: 3 of 3. Next purchase in ${when}.`);
+      $('phrase').textContent=message;$('shopMessage').textContent=message;$('shopMessage').className='panel-message warning';
+      if(sourcePanel==='care')$('careMessage').textContent=message;
+      renderCareLaser();renderShopLaser();return false;
+    }
+  }
   const p=price(u);
   if(state.food>=p){
     state.food-=p;state.counts[u.id]++;playSound('buy',.7);
-    if(['grandma','chef','delivery','mouse','laser'].includes(u.id))state.helperUntil[u.id]=Math.max(Date.now(),state.helperUntil[u.id]||0)+5*60*1000;
+    if(['grandma','chef','delivery','mouse'].includes(u.id))state.helperUntil[u.id]=Math.max(Date.now(),state.helperUntil[u.id]||0)+5*60*1000;
     if(u.id==='box')state.helperUntil.box=Math.max(Date.now(),state.helperUntil.box||0)+10*60*1000;
     if(u.id==='ministry')state.helperUntil.ministry=Math.max(Date.now(),state.helperUntil.ministry||0)+15*60*1000;
     let message=u.id==='ministry'?L(`Министерский запас и сертификат выданы на ${Math.ceil((state.helperUntil.ministry-Date.now())/60000)} мин.`,`Ministry reserves and certificate issued for ${Math.ceil((state.helperUntil.ministry-Date.now())/60000)} min.`):L(`Куплено: «${itemName(u)}» · уровень ${state.counts[u.id]}.`,`Purchased: “${itemName(u)}” · level ${state.counts[u.id]}.`);
     if(u.id==='laser'){
+      state.laserCycle.used=laserStatus.used+1;
+      state.helperUntil.laser=Math.max(laserStatus.clock,laserStatus.until)+LASER_PLAY_MS;
       updateCare();
       const before=state.care.mood;state.care.mood=Math.min(100,before+4);
       const gain=Math.round(state.care.mood)-Math.round(before);

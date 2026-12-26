@@ -16,3 +16,7 @@
 .game #shop .upgrade.locked{opacity:.65}
 .game #shop .upgrade.locked .price{background:linear-gradient(#68665e,#44443d);border-color:#8c8b7e;box-shadow:none;color:#e1ded5}
 .small-screen .game #shop{--perk-unit:var(--ui-unit);top:calc(8 * var(--ui-unit));bottom:calc(38 * var(--ui-unit));width:86%;max-width:86%;padding:calc(10 * var(--ui-unit))}
+/* A timed laser rest is a deliberate lock; keep the countdown readable. */
+.game #shop .upgrade[data-id="laser"]:disabled{opacity:1;filter:none}
+.game #shop .upgrade[data-id="laser"]:disabled .upgrade-copy small{color:#f3d9aa}
+.game #shop .upgrade[data-id="laser"]:disabled .price{color:#fff3dd}

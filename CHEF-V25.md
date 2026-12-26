@@ -1,0 +1,7 @@
+# V25 — ограничение лазера и мобильный гардероб (26.12.2026)
+
+Base V24: `c41542dc963c5a4878b5f1fcf80b72456a4f0b62`. Existing art, price progression, click reward and mood increments unchanged.
+
+- A single consecutive laser cycle allows up to three paid activations including the initial purchase. Five minutes per activation; after the paid active period ends, five minutes without the laser are required before the counter resets. A shorter gap does not reset the cycle. Both existing purchase routes use the same persistent cap, display 0–3/3 and next purchase countdown, and cannot charge or award any extra fish-per-click/mood when blocked. Existing V24 paid time remains; the outstanding five-minute portions count up to three for migration. Local save/cloud selection, paused active time and backward clock are handled.
+- The mobile wardrobe uses the existing 1600×900 master-fit small-screen mechanism: cat art and bed occupy the full card background, caption and action over the lower gradient, selected green state and unlock/secret logic retained. Desktop artwork and mechanics unchanged; no new assets.
+- Browser preview at 740×416 and 480×270, selection changes actual cat and selected badge; locked secret remains disabled. Laser tested across both panels: 0/3 → 1/3 → 2/3 → 3/3, both disabled, live countdown, mood +12 total. Deterministic test verifies expiry, cooldown and reactivation without waiting real time.
