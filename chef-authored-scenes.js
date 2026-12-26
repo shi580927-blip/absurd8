@@ -90,10 +90,18 @@
     const response=await fetcher(base+'atlas.json?v='+revision);
     if(!response.ok)throw Error('Authored manifest unavailable');
     const timeline=createTimeline(id,await response.json());
-    const [atlas,portrait,openingPortrait]=await Promise.all([imageLoader(base+'atlas.webp?v='+revision),timeline.portrait?imageLoader(base+'portrait.webp?v='+revision):Promise.resolve(null),timeline.openingPortrait?imageLoader(base+'opening.webp?v='+revision):Promise.resolve(null)]);
+    // Grandma is a separate existing room-helper img, not part of the feeding atlas.
+    // Keep that exact stage-3 image decoded and referenced before overfeed reports ready;
+    // otherwise a first visit could start the clip while the helper was still loading.
+    const grandmaReady=id==='overfeed'?imageLoader('assets/images/helpers/grandma-stage-03-hq.webp?v=20260923-29').then(async image=>{
+      if(!image?.naturalWidth||!image?.naturalHeight)throw Error('Overfeed grandma image unavailable');
+      if(typeof image.decode==='function')await image.decode();
+      return image;
+    }):Promise.resolve(null);
+    const [atlas,portrait,openingPortrait,grandma]=await Promise.all([imageLoader(base+'atlas.webp?v='+revision),timeline.portrait?imageLoader(base+'portrait.webp?v='+revision):Promise.resolve(null),timeline.openingPortrait?imageLoader(base+'opening.webp?v='+revision):Promise.resolve(null),grandmaReady]);
     if(atlas.naturalWidth!==timeline.size.w||atlas.naturalHeight!==timeline.size.h||timeline.portrait&&(!portrait?.naturalWidth||!portrait?.naturalHeight||portrait.naturalWidth>4096||portrait.naturalHeight>4096))throw Error('Authored image dimensions mismatch');
     if(timeline.openingPortrait&&(!openingPortrait?.naturalWidth||!openingPortrait?.naturalHeight||openingPortrait.naturalWidth>4096||openingPortrait.naturalHeight>4096))throw Error('Opening portrait dimensions mismatch');
-    return {timeline,atlas,portrait,openingPortrait};
+    return {timeline,atlas,portrait,openingPortrait,grandma};
   }
   return {ids,fps,createTimeline,clock,load,slippersTravel};
 });

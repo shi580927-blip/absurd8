@@ -42,7 +42,7 @@ const port=process.env.CHEF_TEST_PORT||18765;
     assert.equal(await frame.locator('#catThoughtText').textContent(),expected);
     assert.equal(await frame.evaluate(()=>$('catThought').classList.contains('from-right')),true);
     assert.equal(await frame.evaluate(()=>getComputedStyle($('phrase')).visibility),'hidden');
-    assert.equal(await frame.evaluate(()=>$('catThoughtImage').src.endsWith('KS-tail-animation-v05-portrait.webp')),true);
+    assert.equal(await frame.evaluate(()=>$('catThoughtImage').hidden&&!$('catReactionPortrait').hidden&&$('catReactionPortrait').width===260&&$('catReactionPortrait').height===270),true);
     assert.equal(await frame.evaluate(()=>$('chefAnticCanvas').dataset.tailFrame),'catch5');
     assert(portraitAt-start>=10000,`portrait too early: ${portraitAt-start}`);
     await frame.waitForFunction(()=>!chefAnticRunning&&!$('feed').disabled&&!$('chefAnticCanvas').classList.contains('show'),{},{timeout:5000});

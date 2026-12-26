@@ -4,7 +4,7 @@ const upgrades = [
   {id:'chef', icon:'👨‍🍳', iconAsset:'assets/images/ui/perk-chef.png', name:'Повар, боящийся кота', desc:'+5 рыбов в секунду', base:260, cps:5},
   {id:'delivery', icon:'🛵', iconAsset:'assets/images/ui/perk-delivery.png', name:'Доставка со скоростью света', desc:'+20 рыбов в секунду', base:1100, cps:20},
   {id:'ministry', icon:'🏛️', iconAsset:'assets/images/ui/perk-ministry.png', name:'Министерство кошачьей еды', desc:'+100 рыбов в секунду', base:6000, cps:100},
-  {id:'laser', icon:'🔴', iconAsset:'assets/images/ui/perk-laser.png', name:'Лазерная точка с амбициями', desc:'+3 рыбов за нажатие', base:180, click:3},
+  {id:'laser', icon:'🔴', iconAsset:'assets/images/ui/perk-laser.png', name:'Лазерная точка с амбициями', desc:'+3 рыбов за нажатие · +4% настроения', enDesc:'+3 fish per click · +4% mood', base:180, click:3},
   {id:'mouse', icon:'🐭', iconAsset:'assets/images/ui/perk-mouse.png', name:'Мышь на удалённой работе', desc:'+12 рыбов в секунду', base:720, cps:12},
   {id:'box', icon:'📦', iconAsset:'assets/images/ui/perk-box.png', name:'Коробка дороже квартиры', desc:'+250 рыбов в секунду', base:18000, cps:250}
 ];
@@ -674,7 +674,7 @@ const catReactionImages={happy:'assets/images/reactions/reaction-happy.webp',fus
 const catReactionNames={happy:['Довольный Шеф','Satisfied Chef'],fussy:['Привередливый Шеф','Fussy Chef'],stunned:['Ошеломлённый Шеф','Stunned Chef'],shock:['Удивлённый Шеф','Surprised Chef'],pleading:['Голодный Шеф','Hungry Chef'],hunting:['Охотничий взгляд Шефа','Chef on the hunt'],judging:['Осуждающий Шеф','Judging Chef'],innocent:['Невиновный Шеф','Innocent Chef'],why:['Шеф требует объяснений','Chef demands an explanation']};
 catReactionImages.trash='assets/images/reactions/reaction-trash.webp';
 catReactionNames.trash=['Шеф чувствует Зло','Chef senses evil'];
-const chefPortrait=window.ChefReactionFrames||null,chefPortraitImages={};
+const chefPortrait=window.ChefReactionFrames||null,chefPortraitImages={},chefStillPortraitImages={};
 let chefPortraitRaf=0,chefNextMicro=chefPortrait?.nextMicroAt()??24,chefMicroClicks=0,chefMicroLast=0;
 function getChefPortraitImage(key){
   if(!chefPortraitImages[key]){const art=new Image();art.src=chefPortrait.sheets[key].url;chefPortraitImages[key]=art}
@@ -685,11 +685,13 @@ function paintChefPortrait(kind,thought){
   if(!track||!canvas)return false;
   const art=getChefPortraitImage(track.sheet),ctx=canvas.getContext?.('2d');
   if(!ctx||!art.complete||!art.naturalWidth)return false;
+  // Authored portraits resize the shared canvas; atlas reactions retain their own framing.
+  canvas.width=384;canvas.height=288;canvas.style.removeProperty('filter');
   const sheet=chefPortrait.sheets[track.sheet],fx=art.naturalWidth/sheet.width,fy=art.naturalHeight/sheet.height;
   const reduced=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const started=performance.now();
+  const started=performance.now(),epoch=thought.dataset.portraitEpoch;
   function draw(now){
-    if(!thought.classList.contains('show')&&now>started)return;
+    if(thought.dataset.portraitEpoch!==epoch||!thought.classList.contains('show')&&now>started)return;
     const [x,y,w,h]=chefPortrait.frameAt(track,now-started,reduced);
     const scale=Math.min((canvas.width-20)/w,(canvas.height-12)/h),dw=w*scale,dh=h*scale;
     ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -700,22 +702,41 @@ function paintChefPortrait(kind,thought){
   return true;
 }
 function chooseThoughtSide(random=Math.random()){return random<.5?'from-left':'from-right'}
+function getChefStillPortraitImage(kind){
+  if(!chefStillPortraitImages[kind]){
+    const art=new Image();art.src=catReactionImages[kind];chefStillPortraitImages[kind]=art;
+  }
+  return chefStillPortraitImages[kind];
+}
 function showCatThought(kind,text){
+  // The authored scene owns its opening/final face; no delayed idle thought may overwrite it.
+  if(chefAnticRunning&&(chefAuthoredAssets[lastChefAnticId]||chefAntics[lastChefAnticId]?.type==='tail-v05'))return;
   helperSpeech?.cancel();
-  clearTimeout(thoughtTimer);
-  if(chefPortraitRaf)cancelAnimationFrame(chefPortraitRaf);
-  chefPortraitRaf=0;const side=chooseThoughtSide();
-  const reaction=catReactionImages[kind]?kind:'fussy',thought=$('catThought'),img=$('catThoughtImage'),canvas=$('catReactionPortrait');
+  const thought=$('catThought'),canvas=$('catReactionPortrait');
+  const epoch=beginChefPortraitChange(false),side=chooseThoughtSide();
+  const reaction=catReactionImages[kind]?kind:'fussy',requestedAt=performance.now();
   // Hunting is the approved expressive face, not the substitute full-body stalk atlas.
   const animated=reaction!=='hunting'&&paintChefPortrait(reaction,thought);
-  if(canvas)canvas.hidden=!animated;
-  img.hidden=animated;
-  if(!animated){img.src=catReactionImages[reaction];img.alt=L(...catReactionNames[reaction]);}
-  $('catThoughtText').textContent=text;
-  $('catThoughtText').hidden=!text;
-  thought.className=`cat-thought ${reaction} ${animated?'growing-portrait ':''}${side}`;
-  void thought.offsetWidth;thought.classList.add('show');
-  thoughtTimer=setTimeout(()=>{thought.classList.remove('show');if(chefPortraitRaf)cancelAnimationFrame(chefPortraitRaf);chefPortraitRaf=0},4000);
+  const reveal=()=>{
+    if(thought.dataset.portraitEpoch!==epoch)return;
+    canvas?.setAttribute('role','img');canvas?.setAttribute('aria-label',L(...catReactionNames[reaction]));canvas?.setAttribute('aria-hidden','false');
+    $('catThoughtText').textContent=text;
+    $('catThoughtText').hidden=!text;
+    thought.className=`cat-thought ${reaction} ${animated?'growing-portrait ':''}${side}`;
+    void thought.offsetWidth;thought.classList.add('show');
+  };
+  if(animated){canvas.hidden=false;reveal()}
+  else{
+    const art=getChefStillPortraitImage(reaction);
+    const ready=()=>{
+      // A slow or obsolete load must never revive the opening face at the end of another scene.
+      if(thought.dataset.portraitEpoch!==epoch||performance.now()-requestedAt>750)return;
+      if(paintChefStillPortrait(art,{staticReaction:true}))reveal();
+    };
+    if(art.complete&&art.naturalWidth)ready();
+    else art.addEventListener('load',ready,{once:true});
+  }
+  thoughtTimer=setTimeout(()=>{if(thought.dataset.portraitEpoch===epoch)beginChefPortraitChange(false)},4000);
 }
 function maybeChefTapReaction(){
   if(!chefPortrait||++chefMicroClicks<chefNextMicro||Date.now()-chefMicroLast<36000||!EventDirector.canRunIdle()||$('catThought').classList.contains('show'))return;
@@ -729,7 +750,7 @@ function maybeChefTapReaction(){
 function showCatThoughtDelayed(kind,text,delay=2000){clearTimeout(delayedThoughtTimer);delayedThoughtTimer=setTimeout(()=>showCatThought(kind,text),delay)}
 function treatText(treat,key){const pair=treat[key];return pair?L(pair[0],pair[1]):''}
 function queueCatThought(refused){thoughtBatch.count++;thoughtBatch.refused||=refused;clearTimeout(thoughtBatchTimer);thoughtBatchTimer=setTimeout(()=>{const batch=thoughtBatch;thoughtBatch={count:0,refused:false};if(batch.count>1)showCatThought(batch.refused?'fussy':'happy',batch.refused?L('Шеф ознакомился с меню. Некоторые позиции велел унести.','Chef reviewed the menu. Several items were ordered out.'):L('Шеф ознакомился с меню и одобрил выбор.','Chef reviewed the menu and approved the selection.'));else if(batch.refused)showCatThought('fussy',Math.random()<.22?L('Ой, бабочка… Шеф уже забыл, что заказывал.','Oh, a butterfly… Chef has forgotten what he ordered.'):L('Шеф передумал. Унесите это немедленно.','Chef changed his mind. Remove this at once.'));else showCatThought('happy',L('Котик доволен. Можно продолжать обслуживание.','The kitty is pleased. Service may continue.'))},800)}
-function initCatThoughts(){const preload=()=>{Object.values(catReactionImages).forEach(src=>{const image=new Image();image.src=src});if(chefPortrait)Object.keys(chefPortrait.sheets).forEach(getChefPortraitImage);};if('requestIdleCallback'in window)requestIdleCallback(preload,{timeout:6000});else setTimeout(preload,4500);new MutationObserver(()=>{const message=$('phrase').textContent;if(message===previousThoughtMessage)return;previousThoughtMessage=message;if(message.startsWith('Шеф демонстративно')||message.startsWith('Chef made a show'))queueCatThought(true);else if(message.startsWith('Шеф принял блюдо')||message.startsWith('Chef accepted'))queueCatThought(false)}).observe($('phrase'),{childList:true,characterData:true,subtree:true})}
+function initCatThoughts(){const preload=()=>{Object.keys(catReactionImages).forEach(getChefStillPortraitImage);if(chefPortrait)Object.keys(chefPortrait.sheets).forEach(getChefPortraitImage);};if('requestIdleCallback'in window)requestIdleCallback(preload,{timeout:6000});else setTimeout(preload,4500);new MutationObserver(()=>{const message=$('phrase').textContent;if(message===previousThoughtMessage)return;previousThoughtMessage=message;if(message.startsWith('Шеф демонстративно')||message.startsWith('Chef made a show'))queueCatThought(true);else if(message.startsWith('Шеф принял блюдо')||message.startsWith('Chef accepted'))queueCatThought(false)}).observe($('phrase'),{childList:true,characterData:true,subtree:true})}
 function stopEffects(){pauseZoomiesAudio();activeSounds.forEach(audio=>{audio.pause();audio.currentTime=0});activeSounds.clear()}
 function stopAllSounds(){backgroundMusic.pause();stopEffects()}
 function trackEvent(name,params={}){try{window.dataLayer?.push({event:name,...params});if(window.YM_COUNTER_ID&&typeof window.ym==='function')window.ym(window.YM_COUNTER_ID,'reachGoal',name,params)}catch(error){}}
@@ -891,7 +912,8 @@ function focusWishedFood(index){
   requestAnimationFrame(()=>{card.classList.add('wish-focus');setTimeout(()=>card.classList.remove('wish-focus'),2600)});
 }
 function careCopy(key,value){const high=value>=75,medium=value>=45;if(key==='hunger')return high?[L('Отлично!','Excellent!'),L('Шеф сыт и доволен','Chef is full and content')]:medium?[L('Неплохо','Not bad'),L('Шеф не откажется от блюда','Chef would welcome a dish')]:[L('Пора кормить','Time to feed'),L('Шеф требует внимания к миске','Chef demands bowl attention')];if(key==='mood')return high?[L('Прекрасное!','Wonderful!'),L('Шеф в отличном настроении','Chef is in a wonderful mood')]:medium?[L('Спокойное','Calm'),L('Шеф сохраняет достоинство','Chef maintains his dignity')]:[L('Нужно порадовать','Needs cheering up'),L('Шефу не хватает развлечений','Chef needs entertainment')];return high?[L('Отлично!','Excellent!'),L('Шеф полон сил','Chef is full of energy')]:medium?[L('Нормально','Fine'),L('Шеф немного устал','Chef is a little tired')]:[L('Нужно отдохнуть','Needs rest'),L('Шефу пора подремать','Chef needs a nap')];}
-function renderCare(updateTreats=false){updateCare();['hunger','mood','rest'].forEach(key=>{const value=Math.round(state.care[key]),[status,note]=careCopy(key,value),card=document.querySelector(`.care-card[data-care="${key}"]`);$(`${key}Value`).textContent=`${value}%`;$(`${key}Status`).textContent=status;$(`${key}Note`).textContent=note;card.dataset.level=value>=75?'high':value>=45?'medium':'low'});const request=state.care.request?careRequests[state.care.request]:null;renderChefWish();$('careRequestIcon').textContent=request?.icon||'🐾';$('careRequestTitle').textContent=request?(gameLanguage==='en'?request.enTitle:request.title):L('Шеф обдумывает пожелания','Chef Is Considering His Demands');$('careRequestText').textContent=request?(gameLanguage==='en'?request.enText:request.text):L('Он сообщит, когда потребуется персонал.','He will notify the staff when needed.');$('careAction').textContent=request?(gameLanguage==='en'?request.enAction:request.action):L('Ожидаем распоряжений','Awaiting orders');$('careAction').disabled=!request;const remaining=Math.max(0,state.care.bonusUntil-Date.now());$('careBonus').classList.toggle('active',remaining>0);$('careBonus').textContent=remaining>0?L(`Забота одобрена: доход ×2 ещё ${Math.ceil(remaining/60000)} мин.`,`Care approved: income ×2 for ${Math.ceil(remaining/60000)} more min.`):L('Бонус заботы пока не действует.','Care bonus is not active.');$('careSubtitle').textContent=L('Забота делает Шефа счастливее!','Care makes Chef happier!')}
+function renderCareLaser(){const u=upgrades.find(item=>item.id==='laser'),active=(state.helperUntil.laser||0)>Date.now(),button=$('careLaserBuy');$('careLaserLabel').textContent=active?L('Продлить лазер','Extend laser'):L('Купить лазер','Buy laser');$('careLaserPrice').textContent=`${format(price(u))} 🐟`;$('careLaserBenefit').textContent=L('+4% настроения · 5 мин.','+4% mood · 5 min.');button.classList.toggle('locked',state.food<price(u));}
+function renderCare(updateTreats=false){updateCare();renderCareLaser();['hunger','mood','rest'].forEach(key=>{const value=Math.round(state.care[key]),[status,note]=careCopy(key,value),card=document.querySelector(`.care-card[data-care="${key}"]`);$(`${key}Value`).textContent=`${value}%`;$(`${key}Status`).textContent=status;$(`${key}Note`).textContent=note;card.dataset.level=value>=75?'high':value>=45?'medium':'low'});const request=state.care.request?careRequests[state.care.request]:null;renderChefWish();$('careRequestIcon').textContent=request?.icon||'🐾';$('careRequestTitle').textContent=request?(gameLanguage==='en'?request.enTitle:request.title):L('Шеф обдумывает пожелания','Chef Is Considering His Demands');$('careRequestText').textContent=request?(gameLanguage==='en'?request.enText:request.text):L('Он сообщит, когда потребуется персонал.','He will notify the staff when needed.');$('careAction').textContent=request?(gameLanguage==='en'?request.enAction:request.action):L('Ожидаем распоряжений','Awaiting orders');$('careAction').disabled=!request;const remaining=Math.max(0,state.care.bonusUntil-Date.now());$('careBonus').classList.toggle('active',remaining>0);$('careBonus').textContent=remaining>0?L(`Забота одобрена: доход ×2 ещё ${Math.ceil(remaining/60000)} мин.`,`Care approved: income ×2 for ${Math.ceil(remaining/60000)} more min.`):L('Бонус заботы пока не действует.','Care bonus is not active.');$('careSubtitle').textContent=L('Забота делает Шефа счастливее!','Care makes Chef happier!')}
 function currentLevel(){let i=0;levels.forEach((l,n)=>{if(state.total>=l.at)i=n});return i}
 const achievementQueue=[];
 let achievementShowing=false,achievementDelayTimer;
@@ -1077,9 +1099,44 @@ function openBoostOffer(){if(adRequestPending)return;const cooldown=Math.max(0,A
 $('rewardedAd').addEventListener('click',openBoostOffer);
 
 $('outfits').addEventListener('click',e=>{const card=e.target.closest('.outfit-card');if(!card)return;const outfit=outfits.find(o=>o.id===card.dataset.outfit);if(currentLevel()<outfit.unlock){$('phrase').textContent=L('Шеф ещё не заслужил этот наряд. Хотя он с этим не согласен.','Chef has not earned this outfit yet. He strongly disagrees.');return}state.outfit=outfit.id;$('phrase').textContent=L(`Шеф выбрал: «${itemName(outfit)}». Публика может аплодировать.`,`Chef chose “${itemName(outfit)}”. The audience may applaud.`);save();render(true)});
-$('upgrades').addEventListener('click',e=>{const b=e.target.closest('.upgrade');if(!b)return;const u=upgrades.find(x=>x.id===b.dataset.id),p=price(u);if(state.food>=p){state.food-=p;state.counts[u.id]++;playSound('buy',.7);if(['grandma','chef','delivery','mouse','laser'].includes(u.id))state.helperUntil[u.id]=Math.max(Date.now(),state.helperUntil[u.id]||0)+5*60*1000;if(u.id==='box')state.helperUntil.box=Math.max(Date.now(),state.helperUntil.box||0)+10*60*1000;if(u.id==='ministry')state.helperUntil.ministry=Math.max(Date.now(),state.helperUntil.ministry||0)+15*60*1000;const message=u.id==='ministry'?L(`Министерский запас и сертификат выданы на ${Math.ceil((state.helperUntil.ministry-Date.now())/60000)} мин.`,`Ministry reserves and certificate issued for ${Math.ceil((state.helperUntil.ministry-Date.now())/60000)} min.`):L(`Куплено: «${itemName(u)}» · уровень ${state.counts[u.id]}.`,`Purchased: “${itemName(u)}” · level ${state.counts[u.id]}.`);$('phrase').textContent=message;$('shopMessage').textContent=message;$('shopMessage').className='panel-message success';trackEvent('upgrade_bought',{upgrade:u.id,level:state.counts[u.id]});save();render(true);if(['grandma','chef','delivery'].includes(u.id)){showPanel(null)}}else{playSound('error');const message=L(`Не хватает ${format(p-state.food)} рыбов.`,`You need ${format(p-state.food)} more fish.`);$('phrase').textContent=message;$('shopMessage').textContent=message;$('shopMessage').className='panel-message warning';renderAd();b.classList.add('nope');setTimeout(()=>b.classList.remove('nope'),300)}});
+function purchaseUpgrade(u,b,sourcePanel='shop'){
+  if(!u)return false;
+  const p=price(u);
+  if(state.food>=p){
+    state.food-=p;state.counts[u.id]++;playSound('buy',.7);
+    if(['grandma','chef','delivery','mouse','laser'].includes(u.id))state.helperUntil[u.id]=Math.max(Date.now(),state.helperUntil[u.id]||0)+5*60*1000;
+    if(u.id==='box')state.helperUntil.box=Math.max(Date.now(),state.helperUntil.box||0)+10*60*1000;
+    if(u.id==='ministry')state.helperUntil.ministry=Math.max(Date.now(),state.helperUntil.ministry||0)+15*60*1000;
+    let message=u.id==='ministry'?L(`Министерский запас и сертификат выданы на ${Math.ceil((state.helperUntil.ministry-Date.now())/60000)} мин.`,`Ministry reserves and certificate issued for ${Math.ceil((state.helperUntil.ministry-Date.now())/60000)} min.`):L(`Куплено: «${itemName(u)}» · уровень ${state.counts[u.id]}.`,`Purchased: “${itemName(u)}” · level ${state.counts[u.id]}.`);
+    if(u.id==='laser'){
+      updateCare();
+      const before=state.care.mood;state.care.mood=Math.min(100,before+4);
+      const gain=Math.round(state.care.mood)-Math.round(before);
+      const moodText=gain>0?L(`Настроение +${gain}%.`,`Mood +${gain}%.`):L('Настроение уже отличное.','Mood is already excellent.');
+      message=L(`Лазер в деле! ${moodText}`,`Laser is ready! ${moodText}`);
+    }
+    $('phrase').textContent=message;$('shopMessage').textContent=message;$('shopMessage').className='panel-message success';
+    trackEvent('upgrade_bought',{upgrade:u.id,level:state.counts[u.id]});save();render(true);
+    if(['grandma','chef','delivery','laser'].includes(u.id)){showPanel(null)}
+    return true;
+  }
+  playSound('error');const message=L(`Не хватает ${format(p-state.food)} рыбов.`,`You need ${format(p-state.food)} more fish.`);
+  $('phrase').textContent=message;$('shopMessage').textContent=message;$('shopMessage').className='panel-message warning';
+  if(sourcePanel==='care')$('careMessage').textContent=message;
+  renderAd();b?.classList.add('nope');setTimeout(()=>b?.classList.remove('nope'),300);return false;
+}
+$('upgrades').addEventListener('click',e=>{const b=e.target.closest('.upgrade');if(!b)return;purchaseUpgrade(upgrades.find(x=>x.id===b.dataset.id),b)});
+$('careLaserBuy').addEventListener('click',()=>{if(!$('care').classList.contains('open'))return;purchaseUpgrade(upgrades.find(x=>x.id==='laser'),$('careLaserBuy'),'care')});
 // Small room toys share the old random-bonus reward, independently of major scenes.
 const ROOM_EVENT_LIFETIME=9000,ROOM_EVENT_TAP_GAP=240,ROOM_EVENT_MOUSE_STEP=1400;
+const ROOM_EVENT_MOOD_BONUS=2,ROOM_EVENT_MOOD_TOYS=new Set(['yarn','mouse','slipper','fish']);
+function awardRoomEventMood(id){
+  // The current Tamagotchi care state is integrated into the main room.
+  // Return the visible gain on its rounded percentage scale, not a fictional +2 at the cap.
+  const care=state.care;if(!ROOM_EVENT_MOOD_TOYS.has(id)||!Number.isFinite(care?.mood))return 0;
+  const before=care.mood;care.mood=Math.min(100,before+ROOM_EVENT_MOOD_BONUS);
+  return Math.max(0,Math.round(care.mood)-Math.round(before));
+}
 const ROOM_MOUSE_POSITIONS=[[20,50],[76,42],[61,64]];
 const roomEvents=[
   {id:'yarn',weight:3,taps:3,img:'assets/images/events/yarn.png',sound:'toy-yarn',phrase:'Клубок обезврежен. Он слишком много знал.',enPhrase:'The yarn has been neutralized. It knew too much.'},
@@ -1178,7 +1235,9 @@ $('roomEvent').addEventListener('click',()=>{
   const phrase=gameLanguage==='en'?event.enPhrase:event.phrase;
   const bounds=toy.getBoundingClientRect();cancelRoomEvent();
   const reward=Math.max(10,perClick()*12);state.food+=reward;state.total+=reward;
+  const moodGain=awardRoomEventMood(event.id);
   const float=document.createElement('span');float.className='floater room-event-reward';float.textContent=`+${format(reward)} 🐟`;
+  if(moodGain){const mood=document.createElement('span');mood.className='room-event-mood';mood.textContent=L(`Настроение +${moodGain}`,`Mood +${moodGain}`);float.append(mood)}
   float.style.left=`${bounds.left+bounds.width/2}px`;float.style.top=`${bounds.top+bounds.height/2}px`;
   $('floaters').append(float);setTimeout(()=>float.remove(),1500);
   if(event.id==='yarn'){
@@ -1485,23 +1544,45 @@ function playChefPropScene(id){
 }
 // Tail V05 owns its portrait through the same active clock; no generic thought timeout or second popup.
 function showChefTailV05Portrait(){
-  clearTimeout(thoughtTimer);clearTimeout(delayedThoughtTimer);
-  if(chefPortraitRaf)cancelAnimationFrame(chefPortraitRaf);
-  chefPortraitRaf=0;
-  const thought=$('catThought'),img=$('catThoughtImage'),canvas=$('catReactionPortrait');
-  if(canvas)canvas.hidden=true;
-  img.hidden=false;img.src=chefTailV05Assets.portrait.src;img.alt=L('Довольный Шеф','Satisfied Chef');
+  beginChefPortraitChange(true);
+  const thought=$('catThought');
+  // Tail is preloaded just like the authored scenes. Paint before showing: do not swap a shared img.src.
+  paintChefStillPortrait(chefTailV05Assets.portrait,{staticReaction:true});
   const text=L(...chefAntics.tail.closing);
   $('catThoughtText').textContent=text;$('catThoughtText').hidden=false;
   $('phrase').textContent=text;
   thought.className=`cat-thought tail-v05-portrait ${chooseThoughtSide()} show`;
   document.querySelector('.game')?.classList.add('chef-tail-v05-portrait-active');
 }
+// All portrait owners invalidate the previous request, its pixels and pending callbacks before taking the overlay.
+function beginChefPortraitChange(clearQueued=true){
+  clearTimeout(thoughtTimer);
+  if(clearQueued){
+    clearTimeout(delayedThoughtTimer);clearTimeout(thoughtBatchTimer);thoughtBatch={count:0,refused:false};
+  }
+  if(chefPortraitRaf)cancelAnimationFrame(chefPortraitRaf);
+  chefPortraitRaf=0;
+  const thought=$('catThought'),img=$('catThoughtImage'),canvas=$('catReactionPortrait');
+  const epoch=String((Number(thought.dataset.portraitEpoch)||0)+1);
+  thought.dataset.portraitEpoch=epoch;thought.classList.remove('show');
+  img.hidden=true;
+  if(canvas){canvas.hidden=true;canvas.setAttribute?.('aria-hidden','true');canvas.getContext?.('2d')?.clearRect(0,0,canvas.width,canvas.height)}
+  return epoch;
+}
+function paintChefStillPortrait(portrait,{staticReaction=false,cropPadding=false}={}){
+  const canvas=$('catReactionPortrait'),ctx=canvas?.getContext('2d');
+  if(!ctx||!portrait?.naturalWidth||!portrait?.naturalHeight)return false;
+  canvas.width=portrait.naturalWidth;
+  canvas.height=cropPadding&&portrait.naturalWidth===330&&portrait.naturalHeight===640?330:portrait.naturalHeight;
+  if(staticReaction)canvas.style.setProperty('filter','none');else canvas.style.removeProperty('filter');
+  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(portrait,0,0);
+  canvas.hidden=false;return true;
+}
 function hideChefTailV05Portrait(){
   document.querySelector('.game')?.classList.remove('chef-tail-v05-portrait-active');
   const thought=$('catThought');
   if(!thought?.classList.contains('tail-v05-portrait'))return;
-  thought.classList.remove('show','tail-v05-portrait');
+  beginChefPortraitChange(true);thought.classList.remove('tail-v05-portrait');
   thought.style.removeProperty('--tail-v05-opacity');thought.style.removeProperty('--tail-v05-scale');
 }
 // Authored 24fps cue sheet: each cue is tied to its approved art frame, never a wall-clock timeout.
@@ -1580,19 +1661,10 @@ function playChefTailV05({manualReview=false}={}){
 }
 // Authored props own their overlay and active-time clock. No generic completion portrait.
 function showChefAuthoredPortrait(assets,{opening=false}={}){
-  clearTimeout(thoughtTimer);clearTimeout(delayedThoughtTimer);
-  if(chefPortraitRaf)cancelAnimationFrame(chefPortraitRaf);chefPortraitRaf=0;
-  const thought=$('catThought'),img=$('catThoughtImage'),canvas=$('catReactionPortrait');
-  // Draw the already decoded portrait directly; switching img.src can briefly show the previous scene's face.
-  const portrait=opening?assets.openingPortrait:assets.portrait,portraitCtx=canvas?.getContext('2d');
-  if(portraitCtx&&portrait.naturalWidth&&portrait.naturalHeight){
-    // Vase and yarn retain the original tall 330×640 file with unused transparent lower space.
-    // Display the visible 330×330 portrait, preserving the original art and attaching the caption.
-    const padded=portrait.naturalWidth===330&&portrait.naturalHeight===640;
-    canvas.width=portrait.naturalWidth;canvas.height=padded?330:portrait.naturalHeight;
-    portraitCtx.clearRect(0,0,canvas.width,canvas.height);portraitCtx.drawImage(portrait,0,0);canvas.hidden=false;img.hidden=true;
-  }
-  else{if(canvas)canvas.hidden=true;img.src=portrait.src;img.hidden=false;img.alt=L('Шеф','Chef');}
+  beginChefPortraitChange(true);
+  const thought=$('catThought');
+  // The loader has already verified the portrait. Never show a stale img as a fallback.
+  paintChefStillPortrait(opening?assets.openingPortrait:assets.portrait,{cropPadding:true});
   const text=L(...(opening?assets.timeline.openingPortrait.text:assets.timeline.portrait.text));
   $('catThoughtText').textContent=text;$('catThoughtText').hidden=false;$('phrase').textContent=text;
   thought.className=`cat-thought chef-authored-portrait ${chooseThoughtSide()} show`+(opening?' chef-slippers-opening-portrait':'');
@@ -1601,7 +1673,7 @@ function showChefAuthoredPortrait(assets,{opening=false}={}){
 function hideChefAuthoredPortrait(){
   document.querySelector('.game')?.classList.remove('chef-authored-portrait-active');
   const thought=$('catThought');if(!thought?.classList.contains('chef-authored-portrait'))return;
-  thought.classList.remove('show','chef-authored-portrait','chef-slippers-opening-portrait');thought.style.removeProperty('--chef-authored-opacity');thought.style.removeProperty('--chef-authored-scale');
+  beginChefPortraitChange(true);thought.classList.remove('chef-authored-portrait','chef-slippers-opening-portrait');thought.style.removeProperty('--chef-authored-opacity');thought.style.removeProperty('--chef-authored-scale');
 }
 function stopChefFurPurr(){
   if(!chefFurPurr)return;
@@ -1800,10 +1872,8 @@ function runChefAntic(id='fur-rub',{manualReview=false}={}){
   $('feed').disabled=true;
   const phrase=L(...antic.phrase),thought=authored||antic.type==='tail-v05'?'':L(...antic.thought);
   $('phrase').textContent=phrase;
-  if(authored||antic.type==='butterfly'||antic.type==='prop-scene'||antic.type==='tail-v05'){
-    $('catThought').classList.remove('show');clearTimeout(thoughtTimer);clearTimeout(delayedThoughtTimer);
-    if(authored||antic.type==='tail-v05'){clearTimeout(thoughtBatchTimer);thoughtBatch={count:0,refused:false};}
-  }else showCatThought(antic.reaction,thought);
+  beginChefPortraitChange(true);
+  if(!(authored||antic.type==='butterfly'||antic.type==='prop-scene'||antic.type==='tail-v05'))showCatThought(antic.reaction,thought);
   trackEvent('chef_antic_started',{antic:id});
   if(authored){
     showChefAnticSequence();playChefAuthoredScene(id,authored,{manualReview});
@@ -1861,7 +1931,7 @@ function layoutProfile(){return'landscape'}
 let activeRoomStage=0;
 const layoutKey=()=>`absurd8-layout-v9-landscape-room-${activeRoomStage+1}`;
 const defaultLayouts={
-  landscape:{certificateDecor:{z:-5,hidden:false,left:23.18,top:0,width:9.99},grandmaHelper:{z:0,hidden:false,left:21.87,top:33.12,width:10.09},mouseDecor:{z:0,hidden:false,left:1.44,top:0,width:4.91},boxDecor:{z:-5,hidden:false,left:56.04,top:35.62,width:13.65},chefHelper:{z:0,hidden:false,left:79.69,top:25.8,width:22.31},deliveryHelper:{z:2,hidden:false,left:0,top:50.57,width:18.19},laserDecor:{z:0,hidden:false,left:22.56,top:97,width:3},cat:{z:0,hidden:false,dx:-1.05,dy:10.57,scale:.8},bowl:{z:0,hidden:false,dx:-.38,dy:2.14,scale:1.4},foodProp1:{z:0,hidden:false,left:23.48,top:87.11,width:5},foodProp2:{z:0,hidden:false,left:21.74,top:70.8,width:5},foodProp3:{z:5,hidden:false,left:70.38,top:85.72,width:6},foodProp4:{z:-1,hidden:false,left:76.76,top:82.89,width:14},foodProp5:{z:0,hidden:false,left:25.96,top:66.71,width:15.99},foodProp6:{z:0,hidden:false,left:65.38,top:67.26,width:13.99},foodProp7:{z:1,hidden:false,left:17.44,top:65.75,width:7},foodProp8:{z:1,hidden:false,left:28.7,top:85.39,width:9.99},foodProp9:{z:19,hidden:false,left:56.19,top:80.52,width:11},foodPileDecor:{z:-5,hidden:false,left:28.14,top:39.1,width:14.97},roomEvent:{z:0,hidden:false,dx:-14.43,dy:-25.29,scale:1},phrase:{z:-1,hidden:false,dx:0,dy:0,scale:1}}
+  landscape:{certificateDecor:{z:-5,hidden:false,left:23.18,top:0,width:9.99},grandmaHelper:{z:0,hidden:false,left:21.87,top:33.12,width:10.09},mouseDecor:{z:0,hidden:false,left:1.44,top:0,width:4.91},boxDecor:{z:-5,hidden:false,left:56.04,top:35.62,width:13.65},chefHelper:{z:0,hidden:false,left:79.69,top:25.8,width:22.31},deliveryHelper:{z:2,hidden:false,left:0,top:50.57,width:18.19},laserDecor:{z:4,hidden:false,left:22.56,top:75,width:2.2},cat:{z:0,hidden:false,dx:-1.05,dy:10.57,scale:.8},bowl:{z:0,hidden:false,dx:-.38,dy:2.14,scale:1.4},foodProp1:{z:0,hidden:false,left:23.48,top:87.11,width:5},foodProp2:{z:0,hidden:false,left:21.74,top:70.8,width:5},foodProp3:{z:5,hidden:false,left:70.38,top:85.72,width:6},foodProp4:{z:-1,hidden:false,left:76.76,top:82.89,width:14},foodProp5:{z:0,hidden:false,left:25.96,top:66.71,width:15.99},foodProp6:{z:0,hidden:false,left:65.38,top:67.26,width:13.99},foodProp7:{z:1,hidden:false,left:17.44,top:65.75,width:7},foodProp8:{z:1,hidden:false,left:28.7,top:85.39,width:9.99},foodProp9:{z:19,hidden:false,left:56.19,top:80.52,width:11},foodPileDecor:{z:-5,hidden:false,left:28.14,top:39.1,width:14.97},roomEvent:{z:0,hidden:false,dx:-14.43,dy:-25.29,scale:1},phrase:{z:-1,hidden:false,dx:0,dy:0,scale:1}}
 };
 let selectedLayoutItem=null;
 const roomLayoutOverrides={
@@ -2021,7 +2091,7 @@ function tickZoomies(timestamp){
       else if(zoomiesElapsed>=0){
         const cat=$('zoomiesCat'),pose=zoomiesPose(zoomiesElapsed/ZOOMIES_DURATION,zoomiesPath);
         if(cat.hidden){
-          clearTimeout(thoughtTimer);$('catThought').classList.remove('show');
+          beginChefPortraitChange(true);
           document.querySelector('.game').classList.add('zoomies-running');cat.hidden=false;
           $('phrase').textContent=L('Тыгыдык! Миска подождёт.','Zoomies! Dinner can wait.');
         }

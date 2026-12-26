@@ -60,5 +60,27 @@ function harness({language='ru',random=.05}={}){
 {
  const h=harness();h.c.runChefAntic=()=>false;h.start('slipper');h.click();assert.equal(h.c.state.food,98);assert.equal(h.thoughts.length,1);assert.equal(h.timers.size,2,'fallback restores usual schedule and reward float');
 }
+// V24: exact mood delta at the same completed claim, no extra mood from partial/cancelled events.
+{
+ const h=harness();h.c.state.care={mood:40,hunger:61,rest:75};
+ h.start('yarn');h.click();assert.equal(h.c.state.care.mood,40);h.click();h.advance(240);h.click();assert.equal(h.c.state.care.mood,40);
+ h.advance(240);h.click();assert.equal(h.c.state.care.mood,42);assert.equal(h.c.state.food,98);assert.equal(h.saveCount(),1);
+ assert.equal(h.el('floaters').children[0].children[0].textContent,'Настроение +2');h.click();assert.equal(h.c.state.care.mood,42);
+ for(const id of ['mouse','fish','slipper']){let old=h.c.state.care.mood,before=h.c.state.food;h.start(id);h.click();assert.equal(h.c.state.care.mood,old+2);assert.equal(h.c.state.food,before+48);h.click();assert.equal(h.c.state.care.mood,old+2)}
+ h.start('feather');h.click();assert.equal(h.c.state.care.mood,48);assert.equal(h.c.state.food,50+5*48);assert.equal(h.el('floaters').children.at(-1).children.length,0);
+ assert.equal(h.c.state.care.hunger,61);assert.equal(h.c.state.care.rest,75);
+}
+{
+ const h=harness({language:'en'});h.c.state.care={mood:99};h.start('fish');h.click();assert.equal(h.c.state.care.mood,100);assert.equal(h.el('floaters').children.at(-1).children[0].textContent,'Mood +1');
+ h.start('mouse');h.click();assert.equal(h.c.state.care.mood,100);assert.equal(h.el('floaters').children.at(-1).children.length,0);
+ h.c.state.care.mood=98.4;h.start('fish');h.click();assert.equal(h.c.state.care.mood,100);assert.equal(h.el('floaters').children.at(-1).children[0].textContent,'Mood +2');
+}
+{
+ const h=harness();h.c.state.care={mood:50};h.start('yarn');h.click();h.advance(9000);assert.equal(h.c.state.care.mood,50);
+ h.start('yarn');h.click();h.run('pauseGameForAd()');h.click();h.run('resumeGameAfterAd()');assert.equal(h.c.state.care.mood,50);
+ h.start('fish');h.run("EventDirector.begin('level')");h.click();h.run("EventDirector.end('level')");assert.equal(h.c.state.care.mood,50);
+ h.start('mouse');h.menu(true);h.step();h.click();h.menu(false);assert.equal(h.c.state.care.mood,50);assert.equal(h.c.state.food,50);
+ let starts=0;h.c.runChefAntic=()=>{starts++;return true};h.start('slipper');h.click();assert.equal(h.c.state.care.mood,52);h.click();assert.equal(h.c.state.care.mood,52);assert.equal(starts,1);assert.equal(h.c.state.food,98);
+}
 const css=fs.readFileSync(require('node:path').join(__dirname,'..','style.css'),'utf8');assert(css.includes('roomFeatherDrift'));assert(css.includes('room-event-progress'));assert(css.includes('prefers-reduced-motion:reduce'));
-console.log('PASS actual room events: initial cadence, weighted selection, 3-tap yarn and single reward/fact, mouse moves through three positions, one-tap fish/slipper/feather, EN copy, timeout and stale callback isolation, menu/major/pause/ad cancellation and resume.');
+console.log('PASS actual room events: initial cadence, weighted selection, 3-tap yarn and single reward/fact, mouse moves through three positions, one-tap fish/slipper/feather, EN copy, timeout and stale callback isolation, menu/major/pause/ad cancellation and resume; V24 completed-event mood, cap, RU/EN floater, no duplicate or cancelled gains.');
