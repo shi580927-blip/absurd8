@@ -39,7 +39,7 @@ const achievements=[
   {icon:'🏛️',name:'Миска государственного значения',desc:'Получить поддержку министерства',done:()=>state.counts.ministry>0},
   {icon:'💰',name:'Рыбовый миллионер',desc:'Заработать 1 000 000 рыбов',done:()=>state.total>=1000000},
   {icon:'🌌',name:'Вселенная оформлена на кота',desc:'Достичь 12 уровня',done:()=>currentLevel()>=11},
-  {icon:'😴',name:'Можно и подремать',desc:'Довести Шефа до абсолютной сытости',done:()=>currentLevel()>=13},
+  {icon:'😴',name:'Можно и подремать',desc:'Достичь 14-го уровня игры',enDesc:'Reach game level 14',done:()=>currentLevel()>=13},
   {icon:'🧶',iconAsset:'assets/images/ui/reward-yarn-medal-v01.png',toastArt:true,name:'Укротитель клубков',enName:'Yarn Tamer',desc:'Поймать клубок трижды в одном событии',enDesc:'Catch the yarn three times in one event',done:()=>state.roomEventCompleted?.yarn===true}
 ];
 achievements.forEach((achievement,index)=>{achievement.iconAsset??=`assets/images/ui/reward-gift-${index+1}.png`});
@@ -187,6 +187,12 @@ const CARE_SCENE_WISHES={
 };
 const CARE_SCENE_INTERVAL=30*60*1000;
 const careWishDef=id=>Object.hasOwn(CARE_SCENE_WISHES,id)?CARE_SCENE_WISHES[id]:null;
+// Care cards show rounded percentages. Promise only the gain visible on that scale.
+function careWishVisibleGain(def){
+  const before=state.care[def.key];if(!Number.isFinite(before))return 0;
+  const display=value=>typeof displayCareValue==='function'?displayCareValue(def.key,value):Math.round(value);
+  return Math.max(0,display(Math.min(100,before+def.points))-display(before));
+}
 function careSceneUnlocked(id,allowPass=false){
   const def=careWishDef(id),wish=state.care.sceneWish,pass=wish?.earlyAccess;
   const matching=wish?.scene===id&&wish?.id&&pass?.id===wish.id&&pass?.scene===id;
@@ -200,7 +206,9 @@ function careWishCanOfferEarlyAccess(wish=state.care.sceneWish){
 function chooseFreeCareWish(){
   const wish=state.care.sceneWish;
   if(!careWishCanOfferEarlyAccess(wish)||adRequestPending)return false;
-  const id=Object.keys(CARE_SCENE_WISHES).find(scene=>scene!==wish.scene&&careSceneUnlocked(scene));
+  const free=Object.keys(CARE_SCENE_WISHES).filter(scene=>scene!==wish.scene&&careSceneUnlocked(scene));
+  // Prefer one that can help; keep the unlocked free scene as an alternative even when care is full.
+  const id=free.find(scene=>careWishVisibleGain(careWishDef(scene))>0)||free[0];
   if(!id)return false;
   const now=Date.now();state.care.sceneWish={id:`${now}:${id}:free`,scene:id,createdAt:now};
   save();renderChefWish(true);return true;
@@ -230,14 +238,16 @@ function offerCareSceneWish(now=Date.now(),returning=false){
   if(c.sceneWish&&careWishDef(c.sceneWish.scene))return false;
   if(!returning&&!Number.isFinite(c.nextSceneWishAt)){c.nextSceneWishAt=now+2*60000;return false}
   if(Number.isFinite(c.nextSceneWishAt)&&now<c.nextSceneWishAt)return false;
-  const eligible=Object.keys(CARE_SCENE_WISHES).filter(id=>careSceneUnlocked(id));
-  let id='fur-rub';
-  if(c.hunger<55&&eligible.includes('overfeed'))id='overfeed';
-  else if(!returning){
-    const locked=Object.keys(CARE_SCENE_WISHES).filter(x=>!CARE_SCENE_WISHES[x].grandma&&!careSceneUnlocked(x));
+  const eligible=Object.keys(CARE_SCENE_WISHES).filter(id=>careSceneUnlocked(id)&&careWishVisibleGain(careWishDef(id))>0);
+  let id=eligible.includes('fur-rub')?'fur-rub':null;
+  if((c.hunger<55||!id)&&eligible.includes('overfeed'))id='overfeed';
+  else if(id&&!returning){
+    const locked=Object.keys(CARE_SCENE_WISHES).filter(x=>!CARE_SCENE_WISHES[x].grandma&&!careSceneUnlocked(x)&&careWishVisibleGain(careWishDef(x))>0);
     if(c.lastSceneWish?.scene==='fur-rub'&&locked.length)id=locked.sort((a,b)=>CARE_SCENE_WISHES[a].level-CARE_SCENE_WISHES[b].level)[0];
     else{const toys=eligible.filter(x=>x!=='overfeed'&&x!==c.lastSceneWish?.scene);if(toys.length)id=toys[Math.floor(Math.random()*toys.length)]}
   }
+  // Already-offered wishes are retained above; only new automatic wishes wait if nothing needs care.
+  if(!id)return false;
   c.sceneWish={id:`${now}:${id}`,scene:id,createdAt:now};
   sceneWishView=true;
   return true;
@@ -253,9 +263,10 @@ function completeCareSceneWish(id,cancelled){
   const token=activeSceneWishToken;activeSceneWishToken=null;
   const c=state.care,wish=c.sceneWish,def=careWishDef(id);
   if(cancelled||!token||!wish||!wish.id||!def||token.id!==wish.id||token.scene!==id||wish.scene!==id)return false;
-  const before=c[def.key];c[def.key]=Math.min(100,before+def.points);
-  c.lastSceneWish={id:wish.id,scene:id,gain:Math.round(c[def.key]-before),at:Date.now()};
+  const before=c[def.key],gain=careWishVisibleGain(def);c[def.key]=Math.min(100,before+def.points);
+  c.lastSceneWish={id:wish.id,scene:id,gain,at:Date.now()};
   c.sceneWish=null;c.nextSceneWishAt=Date.now()+CARE_SCENE_INTERVAL;
+  if(def.key==='hunger'&&c[def.key]>before&&typeof recordSatietyFeeding==='function')recordSatietyFeeding(before);
   save();return true;
 }
 function renderCareSceneWish(opened,markSeen){
@@ -271,22 +282,25 @@ function renderCareSceneWish(opened,markSeen){
   $('chefWishImage').src='assets/images/ui/care/'+def.image;$('chefWishImage').alt=L(...def.title);
   $('chefWishQuote').textContent=L('«Минутка внимания для Шефа!»','“A minute of attention for Chef!”');
   $('chefWishName').textContent=L(...def.title);
-  $('chefWishTask').textContent=earlyOffer?L(`Бесплатно с уровня ${def.level}; ранний доступ по желанию.`,`Free from level ${def.level}; optional early access.`):L('Досмотри сценку до конца.','Watch the scene to the end.');
+  $('chefWishTask').textContent=completed?L('Сценка завершена.','Scene completed.'):earlyOffer?L(`Бесплатно с уровня ${def.level}; ранний доступ по желанию.`,`Free from level ${def.level}; optional early access.`):L('Досмотри сценку до конца.','Watch the scene to the end.');
   $('chefWishProgress').textContent=completed?L('Выполнено · 1/1','Completed · 1/1'):L('Прогресс: 0/1','Progress: 0/1');
   $('chefWishProgress').classList.toggle('completed',completed);
   $('chefWishReward').hidden=false;$('chefWishReward').querySelector('img').hidden=true;
-  const stat=def.key==='mood'?L('настроение','mood'):L('сытость','fullness');
-  $('chefWishReward').querySelector('b').textContent=completed?L(`Получено: ${stat} +${wish.gain}`,`Received: ${stat} +${wish.gain}`):L(`Награда: ${stat} до +${def.points}`,`Reward: ${stat} up to +${def.points}`);
+  const stat=def.key==='mood'?L('настроение','mood'):L('сытость','fullness'),gain=completed?wish.gain:careWishVisibleGain(def);
+  const fullCopy=completed?(def.key==='mood'?L('Настроение уже было 100%','Mood was already 100%'):L('Сытость уже была 100%','Fullness was already 100%')):
+    (def.key==='mood'?L('Настроение уже 100%','Mood is already 100%'):L('Сытость уже 100%','Fullness is already 100%'));
+  $('chefWishReward').querySelector('b').textContent=gain>0?(completed?L(`Получено: ${stat} +${gain}`,`Received: ${stat} +${gain}`):L(`Награда: ${stat} до +${gain}`,`Reward: ${stat} up to +${gain}`)):
+    gain===0?fullCopy:L('Сценка завершена','Scene completed');
   $('wishFood').hidden=completed;$('wishFood').disabled=earlyOffer?adRequestPending:!unlocked||!ready||chefAnticRunning||cooling||adRequestPending;$('wishFood').textContent=earlyOffer?L('Другое бесплатное желание','Another free wish'):L(...def.action);
   mock.hidden=!earlyOffer;mock.disabled=!canWatch;mock.textContent=testMode?L('Тест: имитация рекламы','Test: mock ad'):L('Ранний доступ за рекламу','Watch ad for early access');
-  $('chefWishHint').textContent=completed?L('Новое желание появится позже.','A new wish will appear later.'):
+  $('chefWishHint').textContent=completed?(gain===0?L('Шеф повеселился. Новое желание появится позже.','Chef had fun. A new wish will appear later.'):L('Новое желание появится позже.','A new wish will appear later.')):
     earlyOffer?(!ready?L('Сценка ещё загружается. Можно выбрать бесплатное желание.','The scene is loading. You can choose a free wish.'):
       !testMode&&!ysdk?.adv?.showRewardedVideo?L('Реклама недоступна на этой площадке. Бесплатный путь остаётся.','Ads are unavailable here. The free route remains.'):
       !testMode&&adCooldown>0?L(`Реклама через ${Math.ceil(adCooldown/1000)} сек. Бесплатный путь остаётся.`,`Ad in ${Math.ceil(adCooldown/1000)} sec. The free route remains.`):
       L('Реклама необязательна. Можно дождаться уровня.','Ads are optional. You can wait for the level.')):
     !unlocked?L('Сначала пригласи бабушку.','Hire Grandma first.'):
     !ready?(chefAuthoredLoadState[wish.scene]==='failed'?L('Не удалось загрузить сценку. Обнови страницу.','The scene could not load. Reload the page.'):L('Сценка загружается…','Scene loading…')):
-    cooling?L('Шеф немного отдыхает.','Chef is taking a short break.'):L('Ни рыбов, ни рекламы не требуется.','No fish or ads required.');
+    cooling?L('Шеф немного отдыхает.','Chef is taking a short break.'):gain===0?L('Сценка для удовольствия. Ни рыбов, ни рекламы.','Just for fun. No fish or ads required.'):L('Ни рыбов, ни рекламы не требуется.','No fish or ads required.');
 }
 const WISH_REWARD=5000;
 function rememberCompletedWish(){if(!state.treatWish)return;if(!state.treatWish.rewarded){state.food+=WISH_REWARD;state.total+=WISH_REWARD;state.treatWish.rewarded=true}state.lastCompletedTreatWish={...state.treatWish,completed:true}}
@@ -791,7 +805,7 @@ function trackEvent(name,params={}){try{window.dataLayer?.push({event:name,...pa
 function startGameplay(){syncPausedTimers();if(gameIsPaused())return;deliverCareReturnNotice();resumeRoomEvent();if(gameplayActive)return;gameplayActive=true;ysdk?.features?.GameplayAPI?.start?.()}
 function stopGameplay(){helperSpeech?.cancel();syncPausedTimers();cancelRoomEvent();if(!gameplayActive)return;gameplayActive=false;ysdk?.features?.GameplayAPI?.stop?.()}
 function announceGameReady(){if(!brandIntroFinished||loadingReady||!ysdk)return;ysdk.features?.LoadingAPI?.ready?.();loadingReady=true;startGameplay()}
-function finishIntroWhenReady(){if(introFinishStarted||!introMinElapsed||!initialDataReady)return;finishEconomyLoading();introFinishStarted=true;const splash=$('introSplash');splash?.classList.add('hide');setTimeout(()=>{splash?.remove();brandIntroFinished=true;announceGameReady();startGameplay();trackEvent('game_start',{level:currentLevel()+1,test_mode:testMode})},900)}
+function finishIntroWhenReady(){if(introFinishStarted||!introMinElapsed||!initialDataReady)return;finishEconomyLoading();introFinishStarted=true;const splash=$('introSplash');splash?.classList.add('hide');setTimeout(()=>{splash?.remove();brandIntroFinished=true;announceGameReady();startGameplay();if(!gameIsPaused())showNextAchievement();trackEvent('game_start',{level:currentLevel()+1,test_mode:testMode})},900)}
 function handlePlatformPause(){platformPaused=true;stopGameplay();stopAllSounds()}
 function handlePlatformResume(){platformPaused=false;startGameplay();ensureMusic();scheduleRoomEvent()}
 function normalizeCloudState(){
@@ -857,6 +871,7 @@ function decayCare(now,maxHours){
     c[key]=Math.max(18,value-hours*rate);
   }
   c.last=now;
+  if(c.hunger<=SATIETY_REARM_AT)satietyProgress().armed=true;
 }
 function settleCareReturn(now=Date.now()){
   const c=state.care,lastSeen=state.lastSeen;
@@ -976,11 +991,72 @@ function renderShopLaser(){
   setLaserText(button.querySelector('.upgrade-copy small'),copy.blocked?`${itemDesc(u)} · ${copy.benefit}`:`${itemDesc(u)} · ${status.used}/${LASER_MAX_PURCHASES}`);
   setLaserText(button.querySelector('.price'),copy.shopPrice);
 }
-function renderCare(updateTreats=false){updateCare();renderCareLaser();['hunger','mood','rest'].forEach(key=>{const value=Math.round(state.care[key]),[status,note]=careCopy(key,value),card=document.querySelector(`.care-card[data-care="${key}"]`);$(`${key}Value`).textContent=`${value}%`;$(`${key}Status`).textContent=status;$(`${key}Note`).textContent=note;card.dataset.level=value>=75?'high':value>=45?'medium':'low'});const request=state.care.request?careRequests[state.care.request]:null;renderChefWish();$('careRequestIcon').textContent=request?.icon||'🐾';$('careRequestTitle').textContent=request?(gameLanguage==='en'?request.enTitle:request.title):L('Шеф обдумывает пожелания','Chef Is Considering His Demands');$('careRequestText').textContent=request?(gameLanguage==='en'?request.enText:request.text):L('Он сообщит, когда потребуется персонал.','He will notify the staff when needed.');$('careAction').textContent=request?(gameLanguage==='en'?request.enAction:request.action):L('Ожидаем распоряжений','Awaiting orders');$('careAction').disabled=!request;const remaining=Math.max(0,state.care.bonusUntil-Date.now());$('careBonus').classList.toggle('active',remaining>0);$('careBonus').textContent=remaining>0?L(`Забота одобрена: доход ×2 ещё ${Math.ceil(remaining/60000)} мин.`,`Care approved: income ×2 for ${Math.ceil(remaining/60000)} more min.`):L('Бонус заботы пока не действует.','Care bonus is not active.');$('careSubtitle').textContent=L('Забота делает Шефа счастливее!','Care makes Chef happier!')}
+function renderCare(updateTreats=false){updateCare();renderCareLaser();['hunger','mood','rest'].forEach(key=>{const value=displayCareValue(key),[status,note]=careCopy(key,value),card=document.querySelector(`.care-card[data-care="${key}"]`);$(`${key}Value`).textContent=`${value}%`;$(`${key}Status`).textContent=status;$(`${key}Note`).textContent=note;card.dataset.level=value>=75?'high':value>=45?'medium':'low'});const request=state.care.request?careRequests[state.care.request]:null;renderChefWish();$('careRequestIcon').textContent=request?.icon||'🐾';$('careRequestTitle').textContent=request?(gameLanguage==='en'?request.enTitle:request.title):L('Шеф обдумывает пожелания','Chef Is Considering His Demands');$('careRequestText').textContent=request?(gameLanguage==='en'?request.enText:request.text):L('Он сообщит, когда потребуется персонал.','He will notify the staff when needed.');$('careAction').textContent=request?(gameLanguage==='en'?request.enAction:request.action):L('Ожидаем распоряжений','Awaiting orders');$('careAction').disabled=!request;const remaining=Math.max(0,state.care.bonusUntil-Date.now());$('careBonus').classList.toggle('active',remaining>0);$('careBonus').textContent=remaining>0?L(`Забота одобрена: доход ×2 ещё ${Math.ceil(remaining/60000)} мин.`,`Care approved: income ×2 for ${Math.ceil(remaining/60000)} more min.`):L('Бонус заботы пока не действует.','Care bonus is not active.');$('careSubtitle').textContent=L('Забота делает Шефа счастливее!','Care makes Chef happier!')}
 function currentLevel(){let i=0;levels.forEach((l,n)=>{if(state.total>=l.at)i=n});return i}
+// Fullness awards are separate from the final story-level achievement. Persist a
+// single tier + last joke, so opening the awards or refreshing never grants a tier.
+const SATIETY_REARM_AT=85;
+const SATIETY_JOKES=Object.freeze([
+  ['Миска пуста. Я полон. Подозрительное совпадение.','Bowl empty. Me full. Suspicious coincidence.'],
+  ['Сытость — 100%. Достоинство — 200%.','Fullness: 100%. Dignity: 200%.'],
+  ['Не перекормлен. Стратегически обеспечен.','Not overfed. Strategically stocked.'],
+  ['Животик принят на баланс.','Belly entered on the balance sheet.'],
+  ['Это не животик. Это запас авторитета.','That is not a belly. It is a reserve of authority.'],
+  ['Для десерта у меня отдельный отдел.','Dessert has a department of its own.'],
+  ['Обед закрыт. Следующее заседание у миски.','Lunch adjourned. Next meeting at the bowl.'],
+  ['Пищевая безопасность обеспечена. Открываем запасной холодильник.','Food security assured. Open the backup fridge.'],
+  ['Бабуля, отбой. Пока.','Stand down, Grandma. For now.'],
+  ['Трагедия отменяется: кот накормлен.','Tragedy cancelled: the cat has been fed.']
+]);
+function satietyProgress(){
+  const c=state.care;
+  if(!c.satietyAward||typeof c.satietyAward!=='object'||Array.isArray(c.satietyAward))c.satietyAward={level:0,armed:true,lastComment:-1,migrationChecked:false};
+  const p=c.satietyAward;
+  p.level=Number.isSafeInteger(p.level)&&p.level>0?p.level:0;
+  p.lastComment=Number.isInteger(p.lastComment)&&p.lastComment>=0&&p.lastComment<SATIETY_JOKES.length?p.lastComment:-1;
+  p.armed=p.level===0||c.hunger<=SATIETY_REARM_AT||p.armed===true;
+  return p;
+}
+function displayCareValue(key,value=state.care[key]){
+  const rounded=Math.round(value);
+  if(key!=='hunger'||rounded<100||value===100)return rounded;
+  const p=satietyProgress();
+  // 99.5 can round up, but it does not earn fullness. After a truly full meal,
+  // retain the familiar 100% label through the first half-point of natural decay.
+  return p.level>0&&!p.armed?100:99;
+}
+function satietyAwardCard(){
+  const p=satietyProgress(),level=p.level,display=Math.max(1,level);
+  const line=level>0?(SATIETY_JOKES[p.lastComment]||['Шеф сыт и доволен.','Chef is full and content.']):['Довести сытость Шефа до 100%.','Bring Chef’s fullness to 100%.'];
+  return {icon:'🥣',iconAsset:'assets/images/ui/care/satiety-bowl.png',toastArt:true,satietyTier:level,name:`Сытость · уровень ${display}`,enName:`Fullness · level ${display}`,desc:line[0],enDesc:line[1],done:()=>level>0};
+}
+function earnSatietyTier(){
+  const p=satietyProgress(),count=SATIETY_JOKES.length;
+  if(!p.armed||p.level>=Number.MAX_SAFE_INTEGER)return false;
+  let next=Math.floor(Math.random()*(p.lastComment<0?count:count-1));
+  if(p.lastComment>=0&&next>=p.lastComment)next++;
+  p.level++;p.lastComment=next;p.armed=false;
+  achievementQueue.push(satietyAwardCard());
+  trackEvent('achievement_unlocked',{achievement:'satiety',tier:p.level});
+  return true;
+}
+function recordSatietyFeeding(before){
+  if(!economyReady||!Number.isFinite(before)||before>=100||state.care.hunger!==100)return false;
+  const p=satietyProgress();
+  if(before<=SATIETY_REARM_AT)p.armed=true;
+  return earnSatietyTier();
+}
+function settleSatietyAward(){
+  // This is the selected local/cloud snapshot, BEFORE offline care decay.
+  // The old UI rounded 99.5–100 to 100%; honour that visible achievement once
+  // for legacy saves, without changing their actual stat. New cycles use exact cap.
+  const c=state.care,legacy=!c.satietyAward||c.satietyAward.migrationChecked===false,p=satietyProgress();
+  if(legacy&&p.level===0&&Number.isFinite(c.hunger)&&c.hunger<=100&&Math.round(c.hunger)===100)earnSatietyTier();
+  p.migrationChecked=true;
+}
 const achievementQueue=[];
 let achievementShowing=false,achievementDelayTimer;
-function showNextAchievement(){if(achievementShowing||!achievementQueue.length)return;if($('levelCelebration').classList.contains('show')){if(!achievementDelayTimer)achievementDelayTimer=setTimeout(()=>{achievementDelayTimer=null;showNextAchievement()},2850);return}achievementShowing=true;const award=achievementQueue.shift();const toastIcon=$('achievementToastIcon');toastIcon.textContent=award.icon;if(award.toastArt&&award.iconAsset){const graphic=document.createElement('img');graphic.src=award.iconAsset;graphic.alt='';graphic.className='award-toast-art';toastIcon.textContent='';toastIcon.append(graphic)}$('achievementToastTitle').textContent=itemName(award);$('achievementToastText').textContent=itemDesc(award);$('achievementToast').classList.add('show');setTimeout(()=>playSound('reward',.62),350);setTimeout(()=>{$('achievementToast').classList.remove('show');setTimeout(()=>{achievementShowing=false;showNextAchievement()},350)},3600)}
+function showNextAchievement(){if(achievementShowing||!achievementQueue.length)return;if(achievementQueue[0].satietyTier&&!brandIntroFinished)return;if($('levelCelebration').classList.contains('show')){if(!achievementDelayTimer)achievementDelayTimer=setTimeout(()=>{achievementDelayTimer=null;showNextAchievement()},2850);return}achievementShowing=true;const award=achievementQueue.shift();const toastIcon=$('achievementToastIcon');toastIcon.textContent=award.icon;if(award.toastArt&&award.iconAsset){const graphic=document.createElement('img');graphic.src=award.iconAsset;graphic.alt='';graphic.className='award-toast-art';toastIcon.textContent='';toastIcon.append(graphic)}$('achievementToastTitle').textContent=itemName(award);$('achievementToastText').textContent=itemDesc(award);$('achievementToast').classList.add('show');setTimeout(()=>playSound('reward',.62),350);setTimeout(()=>{$('achievementToast').classList.remove('show');setTimeout(()=>{achievementShowing=false;showNextAchievement()},350)},3600)}
 function checkAchievements(){achievements.forEach(award=>{if(award.done()&&!state.earnedAchievements.includes(award.name)){state.earnedAchievements.push(award.name);achievementQueue.push(award);trackEvent('achievement_unlocked',{achievement:award.name})}});if(achievementQueue.length){save();showNextAchievement()}}
 let levelCelebrationTimer;
 function showLevelCelebration(levelIndex){clearTimeout(levelCelebrationTimer);if(gameIsPaused()||adRequestPending||EventDirector.busy()){levelCelebrationTimer=setTimeout(()=>showLevelCelebration(levelIndex),250);return}stopGameplay();if(!EventDirector.begin('level',3000))return;$('levelCelebrationTitle').textContent=`${levelIndex+1} · ${itemName(levels[levelIndex])}`;$('levelCelebration').classList.remove('show');void $('levelCelebration').offsetWidth;$('levelCelebration').classList.add('show');levelCelebrationTimer=setTimeout(()=>{$('levelCelebration').classList.remove('show');EventDirector.end('level');if(!document.querySelector('.shop.open'))startGameplay()},2700)}
@@ -1036,7 +1112,7 @@ function render(updatePanels=false){
   $('certificateDecor').classList.toggle('visible',hasMinistry);
   $('foodPileDecor').classList.toggle('visible',hasMinistry);
   if(updatePanels&&$('wardrobe').classList.contains('open'))$('outfits').innerHTML=outfits.map(o=>{const unlocked=li>=o.unlock,active=o.id===(chosen?chosen.id:outfits[li].id);return `<button class="outfit-card ${unlocked?'':'locked'} ${active?'selected':''}" data-outfit="${o.id}" ${active||!unlocked?'disabled':''} aria-pressed="${active}"><span class="outfit-avatar"><img src="${o.img}" alt="">${unlocked?'':'<span class="outfit-lock" aria-hidden="true">🔒</span>'}</span><b>${unlocked?itemName(o):L('Секретный образ','Secret outfit')}</b><small>${unlocked?(active?L('✓ НАДЕТО','✓ EQUIPPED'):L('НАДЕТЬ','WEAR')):L(`🔒 Ур. ${o.unlock+1}`,`🔒 Level ${o.unlock+1}`)}</small></button>`}).join('');
-  if(updatePanels&&$('awards').classList.contains('open'))$('achievements').innerHTML=achievements.map(a=>`<article class="achievement ${a.done()?'earned':'locked'}"><span class="achievement-icon"><img src="${a.iconAsset}" alt="" draggable="false"></span><div><b>${itemName(a)}</b><small>${itemDesc(a)}</small></div><strong>${a.done()?L('Получено','Earned'):L('Не открыто','Locked')}</strong></article>`).join('');
+  if(updatePanels&&$('awards').classList.contains('open'))$('achievements').innerHTML=[satietyAwardCard(),...achievements].map(a=>`<article class="achievement ${a.done()?'earned':'locked'}"><span class="achievement-icon"><img src="${a.iconAsset}" alt="" draggable="false"></span><div><b>${itemName(a)}</b><small>${itemDesc(a)}</small></div><strong>${a.done()?L('Получено','Earned'):L('Не открыто','Locked')}</strong></article>`).join('');
   if($('care').classList.contains('open'))renderCare(updatePanels);else if($('foodShop').classList.contains('open'))renderFoodCatalog();
   renderTreatWish();
   checkAchievements();
@@ -1109,13 +1185,13 @@ $('treats').addEventListener('click',e=>{
   if(activeUntil>Date.now()){$('phrase').textContent=treat.buffet?L(`«${name}» уже подано: ${buffetStageText(index).toLowerCase()}. Продолжайте кормить Шефа.`,`“${name}” is already served: ${buffetStageText(index).toLowerCase()}. Keep feeding Chef.`):L(`«${name}» уже подано. Можно выбрать другое блюдо.`,`“${name}” is already served. You may choose another dish.`);return}
   if(state.food<cost){playSound('error',.45);$('phrase').textContent=L(`Для «${name}» не хватает ${format(cost-state.food)} рыбов.`,`You need ${format(cost-state.food)} more fish for “${name}”.`);return}
   if(!treat.buffet&&state.care.hunger>75&&Math.random()<.18){const refusal=treatText(treat,'refuse')||L('Нет. Просто нет.','No. Just no.');playSound('cat-soft',.6);$('cat').classList.add('refuses');$('bowl').classList.add('refused');$('phrase').textContent=refusal;showCatThoughtDelayed('fussy',refusal);setTimeout(()=>{$('cat').classList.remove('refuses');$('bowl').classList.remove('refused')},850);trackEvent('treat_refused',{treat:treat.name,reaction:'fussy'});return}
-  state.food-=cost;state.care.hunger=Math.min(100,state.care.hunger+10);state.care.mood=Math.min(100,state.care.mood+4);
+  state.food-=cost;const beforeHunger=state.care.hunger;state.care.hunger=Math.min(100,beforeHunger+10);recordSatietyFeeding(beforeHunger);state.care.mood=Math.min(100,state.care.mood+4);
   if(treat.premium)carpetFood.forEach((item,itemIndex)=>{if(item.premium&&itemIndex!==index)state.treatUntil[itemIndex]=0});
   state.treatUntil[index]=Date.now()+treat.minutes*60000;if(treat.buffet)state.buffetClicks[index]=0;
   $('cat').classList.add('feasting');$('bowl').classList.add('served');setTimeout(()=>{$('cat').classList.remove('feasting');$('bowl').classList.remove('served')},650);playFeedSound();
   const serving=treatText(treat,'serve')||L(`«${name}» подано.`,`“${name}” has been served.`);$('phrase').textContent=serving;showCatThoughtDelayed(treat.reaction||'happy',serving);if(treat.buffet)playSound('cat-soft',.62);else setTimeout(()=>playPurr(),450);trackEvent('treat_served',{treat:treat.name,minutes:treat.minutes,reaction:treat.reaction||'happy'});save();render(true)
 });
-$('careAction').addEventListener('click',()=>{updateCare();const type=state.care.request;if(!type)return;if(type==='hunger'){const cost=Math.max(10,perClick()*8);if(state.food<cost){playSound('error');$('careRequestText').textContent=L(`Для особого перекуса не хватает ${format(cost-state.food)} рыбов.`,`The special snack needs ${format(cost-state.food)} more fish.`);return}state.food-=cost}state.care[type]=Math.min(100,state.care[type]+32);state.care.request=null;state.care.bonusUntil=Date.now()+5*60*1000;state.care.nextRequest=Date.now()+(2+Math.random())*3600000;playSound('reward',.75);if(type==='hunger')playPurr();else playSound(type==='mood'?'cat-happy-2':'cat-soft',.72);$('phrase').textContent=type==='hunger'?L('Особый перекус принят. Шеф великодушно не оставил ни крошки.','Special snack accepted. Chef generously left no crumbs.'):type==='mood'?L('Перо побеждено. Настроение руководства улучшилось.','The feather was defeated. Management morale improved.'):L('Тишина объявлена государственной необходимостью.','Silence has been declared a matter of national importance.');if(type==='mood'){showPanel(null);showCatThought('hunting',L('Я просто проверял воздушное пространство.','I was just checking the airspace.'));}save();render(true)});
+$('careAction').addEventListener('click',()=>{updateCare();const type=state.care.request;if(!type)return;if(type==='hunger'){const cost=Math.max(10,perClick()*8);if(state.food<cost){playSound('error');$('careRequestText').textContent=L(`Для особого перекуса не хватает ${format(cost-state.food)} рыбов.`,`The special snack needs ${format(cost-state.food)} more fish.`);return}state.food-=cost}const beforeCare=state.care[type];state.care[type]=Math.min(100,beforeCare+32);if(type==='hunger')recordSatietyFeeding(beforeCare);state.care.request=null;state.care.bonusUntil=Date.now()+5*60*1000;state.care.nextRequest=Date.now()+(2+Math.random())*3600000;playSound('reward',.75);if(type==='hunger')playPurr();else playSound(type==='mood'?'cat-happy-2':'cat-soft',.72);$('phrase').textContent=type==='hunger'?L('Особый перекус принят. Шеф великодушно не оставил ни крошки.','Special snack accepted. Chef generously left no crumbs.'):type==='mood'?L('Перо побеждено. Настроение руководства улучшилось.','The feather was defeated. Management morale improved.'):L('Тишина объявлена государственной необходимостью.','Silence has been declared a matter of national importance.');if(type==='mood'){showPanel(null);showCatThought('hunting',L('Я просто проверял воздушное пространство.','I was just checking the airspace.'));}save();render(true)});
 const AD_WATCH_COOLDOWN=300000;
 let lastAdWatch=+(localStorage.getItem('absurd8-last-ad-watch')||0);
 function showRewardedAction({event,onReward,success,sourcePanel=null}){
@@ -2211,7 +2287,7 @@ function save(){if(suppressSave||!economyReady)return;syncPausedTimers();state.l
 function finishEconomyLoading(){
   if(economyReady)return;
   ChefEconomy.normalize(state,Date.now());
-  const now=Date.now();settleCareReturn(now);
+  const now=Date.now();settleSatietyAward();settleCareReturn(now);
   if(!Number.isFinite(state.care.nextSceneWishAt))state.care.nextSceneWishAt=now+2*60000;
   const award=ChefEconomy.settleOffline(state,now,baseCps());
   economyReady=true;economyLastTick=performance.now();

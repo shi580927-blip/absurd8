@@ -1,7 +1,8 @@
 const assert=require('node:assert/strict'),createGame=require('./smoke-localization'),A=require('../chef-authored-scenes.js');
-function setup({test=true,level=9,grandma=1,scene='fur-rub'}={}){
+function setup({test=true,level=9,grandma=1,scene='fur-rub',language='ru'}={}){
  const now=Date.now(),seed={saveVersion:10,economyVersion:1,food:100,total:100,counts:{grandma},offlineReserve:0,lastSeen:now,last:now,care:{hunger:40,mood:40,rest:80,last:now,nextRequest:now+3600000,request:null,bonusUntil:0,sceneWish:{id:'unique-wish',scene,createdAt:now}}};
- const h=createGame('ru',{test,save:seed,authored:{...A,load:()=>new Promise(()=>{})}});
+ const h=createGame(language,{test,save:seed,authored:{...A,load:()=>new Promise(()=>{})}});
+ h.get('chefWishReward').querySelector=selector=>h.get('careWishReward:'+selector);
  h.run('finishEconomyLoading()');h.run(`state.total=levels[${level-1}].at;brandIntroFinished=true;gameplayActive=true`);
  h.context.document.querySelector=selector=>selector.startsWith('.care-card')?h.get(selector):selector==='.game'?h.get('game'):
  selector.includes('.reward-confirm.show')&&h.get('rewardConfirm').classList.contains('show')?h.get('rewardConfirm'):
@@ -103,4 +104,54 @@ for(const outcome of ['error','cancel','reward','reward_then_error','stale']){
  const h=early();h.run("delete chefAuthoredAssets.yarn;renderChefWish()");assert.equal(h.get('wishMockAd').disabled,true);h.offer();assert.equal(h.calls(),0);assert.equal(h.get('rewardConfirm').classList.contains('show'),false);
  const g=early('overfeed');assert.equal(g.get('wishMockAd').hidden,true);g.offer();assert.equal(g.calls(),0);
 }
-console.log('PASS V18 care wishes + rewarded early access: actual wish tab/action, four scenes, free level/Grandma gates, test-only mock, once after finish, random/cancel/reload without repeat, fish unchanged.');
+// Full care stats: the existing wish stays playable and completes without misleading +0.
+for(const [scene,key,language,activeCopy,doneCopy] of [
+ ['overfeed','hunger','ru','Сытость уже 100%','Сытость уже была 100%'],
+ ['yarn','mood','ru','Настроение уже 100%','Настроение уже было 100%'],
+ ['overfeed','hunger','en','Fullness is already 100%','Fullness was already 100%'],
+ ['fur-rub','mood','en','Mood is already 100%','Mood was already 100%']]){
+ const h=setup({scene,language});h.run(`state.care.${key}=100`);const beforeFood=h.run('state.food'),beforeTotal=h.run('state.total');
+ h.run('renderChefWish(true)');assert.equal(h.get('careWishReward:b').textContent,activeCopy);assert.equal(h.get('wishFood').disabled,false);
+ assert.equal(h.get('chefWishHint').textContent,language==='ru'?'Сценка для удовольствия. Ни рыбов, ни рекламы.':'Just for fun. No fish or ads required.');
+ h.click();assert.equal(h.run('chefAnticRunning'),true);h.finish();
+ assert.equal(h.run('state.care.'+key),100);assert.equal(h.run('state.care.lastSceneWish.gain'),0);assert.equal(h.run('state.care.sceneWish'),null);
+ assert.equal(h.get('careWishReward:b').textContent,doneCopy);assert.equal(h.get('chefWishProgress').textContent,language==='ru'?'Выполнено · 1/1':'Completed · 1/1');assert.equal(h.get('wishFood').hidden,true);
+ assert.equal(h.get('chefWishTask').textContent,language==='ru'?'Сценка завершена.':'Scene completed.');assert.equal(h.run('state.food'),beforeFood);assert.equal(h.run('state.total'),beforeTotal);
+ assert.equal(h.run(`completeCareSceneWish('${scene}',false)`),false);
+ // The persisted history describes completion, not the current care that may have decayed.
+ h.run(`state.care.${key}=92;renderChefWish(true)`);assert.equal(h.get('careWishReward:b').textContent,doneCopy);
+ const saved=JSON.parse(h.storage.get('absurd8-test-save'));assert.equal(saved.care.lastSceneWish.gain,0);
+ const again=createGame(language,{save:saved});again.get('chefWishReward').querySelector=sel=>again.get('careWishReward:'+sel);again.run('finishEconomyLoading();sceneWishView=true;renderChefWish(true)');assert.equal(again.get('careWishReward:b').textContent,doneCopy);
+}
+{
+ // A fractional or nearly full meter promises only the visible increase, preserving its true capped state.
+ const h=setup({scene:'fur-rub'});h.run('state.care.mood=98.6;renderChefWish(true)');assert.equal(h.get('careWishReward:b').textContent,'Награда: настроение до +1');h.click();h.finish();assert.equal(h.run('state.care.mood'),100);assert.equal(h.run('state.care.lastSceneWish.gain'),1);assert.equal(h.get('careWishReward:b').textContent,'Получено: настроение +1');
+ const full=setup({scene:'fur-rub'});full.run('state.care.mood=99.6;renderChefWish(true)');assert.equal(full.get('careWishReward:b').textContent,'Настроение уже 100%');full.click();full.finish();assert.equal(full.run('state.care.mood'),100);assert.equal(full.run('state.care.lastSceneWish.gain'),0);
+}
+{
+ // The new satiety tier displays unearned 99.6% as 99: a real meal can earn visible +1.
+ const h=setup({scene:'overfeed'});
+ if(h.run("typeof displayCareValue")!=='function')h.context.displayCareValue=(key,value)=>key==='hunger'&&value>=99.5&&value<100?99:Math.round(value);
+ h.run('state.care.hunger=99.6;state.care.satietyAward={level:0,armed:true,lastComment:-1};renderChefWish(true)');
+ assert.equal(h.get('careWishReward:b').textContent,'Награда: сытость до +1');h.click();h.finish();assert.equal(h.run('state.care.hunger'),100);assert.equal(h.run('state.care.lastSceneWish.gain'),1);assert.equal(h.get('careWishReward:b').textContent,'Получено: сытость +1');
+}
+{
+ // Keep pending wishes unchanged; no new wish at a visually full stat if no useful alternative.
+ const h=setup();h.run('state.care.hunger=100;state.care.mood=100;state.care.nextSceneWishAt=0');assert.equal(h.run('offerCareSceneWish()'),false);assert.equal(h.run('state.care.sceneWish.id'),'unique-wish');
+ h.run('state.care.sceneWish=null');assert.equal(h.run('offerCareSceneWish()'),false);assert.equal(h.run('state.care.sceneWish'),null);
+ h.run('state.care.hunger=90');assert.equal(h.run('offerCareSceneWish()'),true);assert.equal(h.run('state.care.sceneWish.scene'),'overfeed');
+ h.run('state.care.sceneWish=null;state.care.hunger=100;state.care.mood=80');assert.equal(h.run('offerCareSceneWish()'),true);assert.notEqual(h.run('state.care.sceneWish.scene'),'overfeed');
+ h.run('state.care.sceneWish=null;state.care.hunger=90;state.care.mood=100;state.counts.grandma=0');assert.equal(h.run('offerCareSceneWish()'),false);
+ h.run('state.care.mood=99.6');assert.equal(h.run('offerCareSceneWish()'),false);
+}
+{
+ // Already-active locked mood wish still retains a free option at full stats; prefer a useful available alternative.
+ const h=setup({scene:'yarn',level:1,grandma:1});h.run('state.care.mood=100;state.care.hunger=80');assert(h.run('chooseFreeCareWish()'));assert.equal(h.run('state.care.sceneWish.scene'),'overfeed');
+ const f=setup({scene:'yarn',level:1,grandma:0});f.run('state.care.mood=100;state.care.hunger=100');assert(f.run('chooseFreeCareWish()'));assert.equal(f.run('state.care.sceneWish.scene'),'fur-rub');
+}
+{
+ // Satiety-tier integration hook sees only real hunger increases, not a full wish replay.
+ const h=setup({scene:'overfeed'});let seen=[];h.context.recordSatietyFeeding=before=>seen.push([before,h.run('state.care.hunger')]);h.run('state.care.hunger=95');h.click();h.finish();assert.deepEqual(seen,[[95,100]]);
+ const full=setup({scene:'overfeed'});full.context.recordSatietyFeeding=()=>{throw Error('no real feeding')};full.run('state.care.hunger=100');full.click();full.finish();
+}
+console.log('PASS V18 care wishes + rewarded early access: actual wish tab/action, four scenes, free level/Grandma gates, test-only mock, once after finish, random/cancel/reload without repeat, fish unchanged; full care no +0, cap-aware generation, saved completion and free alternative, RU/EN.');
