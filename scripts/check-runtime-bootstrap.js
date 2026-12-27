@@ -10,8 +10,16 @@ for(const lang of ['ru','en']){
  assert.equal(h.run('saveKey'),'absurd8-save');assert.equal(h.run('currentLevel()'),0,'direct scene.html debug query cannot force higher level');
  h.run('setLayoutMode(true)');assert.equal(h.get('game').classList.contains('layout-mode'),false,'direct call cannot open layout editor in release')
  assert.equal(h.run('layoutOverridesEnabled()'),false);
+ assert.equal(h.run('gamePlatform'),null,'no injected or live provider');
+ assert.equal(h.run('initialDataReady'),true);
+ assert.equal(h.get('rewardedAd').hidden,true,'unavailable ads concealed');
+ assert.equal(h.get('rewardedAd').disabled,true);
+ assert.equal(h.run('canUnlockTreatWithAd(2)'),false);
+ const oldTotal=h.run('state.total');h.run('openBoostOffer()');assert.equal(h.get('rewardConfirm').classList.contains('show'),false);
+ assert.equal(h.run('state.total'),oldTotal);
 }
 const scene=fs.readFileSync(path.join(root,'scene.html'),'utf8'),index=fs.readFileSync(path.join(root,'index.html'),'utf8');
 assert.match(scene,/<[^>]*\bid="testPanel"[^>]*\bhidden\b/);assert.match(scene,/<[^>]*\bid="layoutToggle"[^>]*\bhidden\b/);assert.match(scene,/<[^>]*\bid="wishMockAd"[^>]*\bhidden\b/);
 assert.match(index,/\['test','review','layout','clean','level'\]\.forEach\(key=>params\.delete\(key\)\)/);
-console.log('PASS extracted RU/EN scene bootstrap, all runtime modules, direct debug-query denial, normal save and level, hidden debug controls.');
+assert.doesNotMatch(index,/https?:\/\/|\/sdk\.js|YaGames/);
+console.log('PASS extracted RU/EN scene bootstrap, runtime modules, debug denial, normal local save/level, provider-null and unavailable ads, no external SDK.');

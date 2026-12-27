@@ -63,8 +63,8 @@ for(const scene of ['fur-rub','butterfly','yarn','overfeed']){
 // The production offer is real, while all SDK invocations in this test are deterministic stubs.
 function early(scene='yarn'){
  const h=setup({test:false,scene,level:1,grandma:0});let callbacks,calls=0;
- h.context.fakeSdk={adv:{showRewardedVideo({callbacks:c}){callbacks=c;calls++}}};
- h.run('ysdk=fakeSdk;lastAdWatch=0');
+ h.context.fakeSdk={canRewarded:()=>true,showRewarded(c){callbacks=c;calls++}};
+ h.run('gamePlatform=fakeSdk;lastAdWatch=0');
  h.get('care').classList.add('open');h.run('renderChefWish(true)');
  const offer=()=>h.get('wishMockAd').click(),confirm=()=>h.get('rewardConfirmWatch').click();
  return {...h,offer,confirm,callbacks:()=>callbacks,calls:()=>calls};

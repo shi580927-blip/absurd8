@@ -9,7 +9,7 @@ function harness({language='ru',random=.05}={}){
  const el=id=>{if(!nodes.has(id)){const e=makeEl();e.addEventListener=(type,fn)=>handlers.set(id+type,fn);nodes.set(id,e)}return nodes.get(id)};
  const math=Object.create(Math);math.random=()=>random;
  const c={Math:math,Date:{now:()=>now},document:{documentElement:el('html'),createElement:makeEl,querySelector:s=>s==='.game'?el('game'):menu?el('shop'):null},$:el,L:(ru,en)=>c.gameLanguage==='en'?en:ru,gameLanguage:language,
-   format:n=>String(n),state:{food:50,total:100},visualReview:false,adRequestPending:false,adPlaying:false,platformPaused:false,gameplayActive:true,ysdk:null,helperSpeech:null,deliverCareReturnNotice(){},
+   format:n=>String(n),state:{food:50,total:100},visualReview:false,adRequestPending:false,adPlaying:false,platformPaused:false,gameplayActive:true,gamePlatform:null,helperSpeech:null,deliverCareReturnNotice(){},
    setTimeout:(fn,delay)=>{const id=++serial;timers.set(id,{fn,at:now+delay});return id},clearTimeout:id=>timers.delete(id),requestAnimationFrame:fn=>{const id=++serial;frames.set(id,fn);return id},cancelAnimationFrame:id=>frames.delete(id),
    gameIsPaused:()=>hidden||c.platformPaused||c.adPlaying,syncPausedTimers(){},stopAllSounds(){},ensureMusic(){},perClick:()=>4,playSound:(...a)=>sounds.push(a),showCatThought:(...a)=>thoughts.push(a),save:()=>saves++,render:()=>renders++};
  vm.createContext(c);const run=source=>vm.runInContext(source,c);

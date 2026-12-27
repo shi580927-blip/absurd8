@@ -8,9 +8,9 @@ function harness(){
     if(selector.includes('.game.layout-mode'))return otherPanel||(!selector.includes(':not(#foodShop)')&&el('foodShop').classList.contains('open'))?el('foodShop'):null;
     if(selector==='.shop.open')return el('foodShop').classList.contains('open')?el('foodShop'):null;
     if(selector==='.game')return el('game');return null;
-  }},$:el,gameIsPaused:()=>paused,visualReview:false,adRequestPending:false,adPlaying:false,ysdk:{adv:{showRewardedVideo:({callbacks:c})=>{callbacks=c}}},
+  }},$:el,gameIsPaused:()=>paused,visualReview:false,adRequestPending:false,adPlaying:false,gamePlatform:{canRewarded:()=>true,showRewarded:c=>{callbacks=c}},
     cancelRoomEvent(){},resumeRoomEvent(){},L:(ru,en)=>ru,lastAdWatch:0,AD_WATCH_COOLDOWN:300000,trackEvent(){},renderAd(){},render(){},save(){},syncPausedTimers(){},playSound(){},
-    localStorage:{setItem(){}},pauseGameForAd(){paused=true;context.adPlaying=true},resumeGameAfterAd(){paused=false;context.adPlaying=false;vm.runInContext("EventDirector.end('ad')",context)}};
+    safeLocalWrite(){},pauseGameForAd(){paused=true;context.adPlaying=true},resumeGameAfterAd(){paused=false;context.adPlaying=false;vm.runInContext("EventDirector.end('ad')",context)}};
   vm.createContext(context);
   vm.runInContext(code.slice(code.indexOf('const EVENT_DIRECTOR_CONFIG='),code.indexOf('\nlet chefAnticRunning')),context);
   vm.runInContext(code.slice(code.indexOf('function showRewardedAction('),code.indexOf('\nfunction mainRewardedAdClick')),context);
@@ -40,7 +40,7 @@ for(const antic of ['sleep','groom','sing']){const h=harness();h.run("EventDirec
   h.run("EventDirector.begin('zoomies')");
   assert.equal(h.run(manual),false,'manual review cannot overlap another major scene');
 }
-{const h=harness();h.context.ysdk.adv.showRewardedVideo=()=>{throw Error('SDK failure')};h.el('foodShop').classList.add('open');h.request();assert.equal(h.context.adRequestPending,false);assert.equal(h.run('EventDirector.major'),null);assert.ok(h.el('foodShop').classList.contains('open'))}
+{const h=harness();h.context.gamePlatform.showRewarded=()=>{throw Error('SDK failure')};h.el('foodShop').classList.add('open');h.request();assert.equal(h.context.adRequestPending,false);assert.equal(h.run('EventDirector.major'),null);assert.ok(h.el('foodShop').classList.contains('open'))}
 {const h=harness();h.request();const original=h.cb();h.request();assert.equal(h.cb(),original)}
 // Missing terminal callbacks must not keep the player permanently paused.
 {const h=harness();h.el('foodShop').classList.add('open');h.request();const old=h.cb();h.advance(29999);assert.equal(h.context.adRequestPending,true);h.advance(1);assert.equal(h.context.adRequestPending,false);assert.equal(h.run('EventDirector.major'),null);assert(h.el('foodShop').classList.contains('open'));old.onRewarded();old.onClose();assert.equal(h.reward(),0)}

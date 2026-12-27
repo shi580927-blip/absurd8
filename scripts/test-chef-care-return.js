@@ -27,8 +27,8 @@ function open(h){h.context.document.querySelector=selector=>selector==='.game'?h
  const future=createGame('ru',{save:seed(-2)});future.run('finishEconomyLoading()');assert.equal(future.run('state.care.returnNotice'),undefined);assert.equal(future.run('state.care.hunger'),82);
  const cloud=createGame('en',{test:false,save:seed(72)});
  cloud.context.fakePlayer={getData:async()=>({absurd8State:seed(2,{hunger:70,mood:66,rest:65})}),setData:async()=>{}};
- cloud.run('ysdk={getPlayer:async()=>fakePlayer}');await cloud.run('initCloudSave()');assert.equal(cloud.run('state.care.hunger'),70);cloud.run('finishEconomyLoading()');assert(cloud.run('state.care.hunger')<=64&&cloud.run('state.care.hunger')>63.99);assert.equal(cloud.run('state.care.returnNotice'),undefined);
+ cloud.run('gamePlatform={canCloudSave:()=>true,loadState:async key=>(await fakePlayer.getData([key]))[key],saveState:async()=>true}');await cloud.run('initCloudSave()');assert.equal(cloud.run('state.care.hunger'),70);cloud.run('finishEconomyLoading()');assert(cloud.run('state.care.hunger')<=64&&cloud.run('state.care.hunger')>63.99);assert.equal(cloud.run('state.care.returnNotice'),undefined);
  const late=createGame('ru',{test:false,save:seed(12)});late.run('finishEconomyLoading()');const before=late.run('state.care.hunger');
- late.context.fakePlayer={getData:async()=>({absurd8State:seed(-1)}),setData:async()=>{}};late.run('ysdk={getPlayer:async()=>fakePlayer}');await late.run('initCloudSave()');assert.equal(late.run('state.care.hunger'),before);
+ late.context.fakePlayer={getData:async()=>({absurd8State:seed(-1)}),setData:async()=>{}};late.run('gamePlatform={canCloudSave:()=>true,loadState:async key=>(await fakePlayer.getData([key]))[key],saveState:async()=>true}');await late.run('initCloudSave()');assert.equal(late.run('state.care.hunger'),before);
  console.log('PASS V17 care return: actual selected local/cloud startup, 8-hour cap, floor, no rewards, one persistent intro/scene-gated notice, reload/clock/late cloud protection.');
 })().catch(err=>{console.error(err);process.exitCode=1});

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Build/verify the exact, offline-reproducible game runtime ZIP (no store media).
-This package retains the Yandex SDK entrypoint currently in index.html; it is not
- a VK SDK integration or a Poki submission. No platform calls are made here.
+This package is the autonomous SDK-free web release, not a platform submission. No platform calls are made here.
 """
 from __future__ import annotations
 import argparse, json, os, re, subprocess, tempfile, zipfile
@@ -18,7 +17,7 @@ STATIC_ASSET=re.compile(r'assets/[A-Za-z0-9._/-]+\.(?:png|webp|jpg|jpeg|svg|mp3|
 LICENSED_AUDIO={f'assets/audio/{name}.mp3' for name in (
  'buy','cat-food','cat-happy-2','cat-happy','cat-purr-15','cat-soft','chair-rip','chair-scratch','chef-theme','error','feed','level','reward','toy-feather','toy-fish','toy-mouse','toy-slipper','toy-yarn','tygydyk-owner','ui-click','vase-break','vase-tap')}
 FORBIDDEN_PATHS={'assets/audio/zoomies.mp3','assets/audio/zoomies.ogg'}
-EXTERNAL_HTML={'/sdk.js'} # injected by Yandex, never bundle or synthesize it
+EXTERNAL_HTML=set() # every runtime dependency must be local
 
 def require(condition,message):
  if not condition: raise ValueError(message)
@@ -66,6 +65,7 @@ def runtime_contents():
  dynamic=set(resolved['dynamic']);key_only=set(resolved['premiumKeyOnly']);static=set()
  # Exclude an unconverted premium key literal only if all occurrences really are
  # inside its replacement declaration, and nowhere else in runtime source.
+ require(not any(re.search(r'YaGames|yandexSdkPromise|/sdk\.js|showRewardedVideo|GameplayAPI|LoadingAPI|VKWebApp|vkBridge|FAPI\.UI', text) for text in source.values()),'SDK in standalone archive')
  game=source['game.js'];first=game.index('const carpetFood=');last=game.index('const treatUnlockLevels=',first)
  for name,data in source.items():
   for ref in STATIC_ASSET.findall(data):

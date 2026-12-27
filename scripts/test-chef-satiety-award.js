@@ -109,7 +109,7 @@ for(const lang of ['ru','en']){
   const local=seed(100);local.last=stamp-10000;
   const h=setup('en',local,false),fresh=seed(65);fresh.last=stamp;
   h.context.fakePlayer={getData:async()=>({absurd8State:fresh}),setData:async()=>{}};
-  h.run('ysdk={getPlayer:async()=>fakePlayer}');await h.run('initCloudSave()');h.finish();assert.equal(h.getProgress().level,0);assert(h.run('state.care.hunger')<66);
+  h.run('gamePlatform={canCloudSave:()=>true,loadState:async key=>(await fakePlayer.getData([key]))[key],saveState:async()=>true}');await h.run('initCloudSave()');h.finish();assert.equal(h.getProgress().level,0);assert(h.run('state.care.hunger')<66);
   assert.equal(h.run('SATIETY_JOKES.length'),10);assert.equal(h.run('new Set(SATIETY_JOKES.map(x=>x[0])).size'),10);assert.equal(h.run('new Set(SATIETY_JOKES.map(x=>x[1])).size'),10);
   console.log('PASS satiety tier: actual treat/snack, genuine cap and safe rounding, saved rearm, legacy migration and selected cloud, historical completed +0 overfeed recovery, no repeats/extra fish, RU/EN award card/toast, manual/cancel protection.');
 })().catch(err=>{console.error(err);process.exitCode=1});

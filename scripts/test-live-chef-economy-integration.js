@@ -20,12 +20,12 @@ const assert=require('node:assert/strict'),createGame=require('./smoke-localizat
  // Cloud must be selected before awarding; rejected local reserve must not leak into cloud snapshot.
  const cloud=createGame('en',{test:false,save:{...seed,last:time-100000,offlineReserve:3600}});
  cloud.context.fakePlayer={getData:async()=>({absurd8State:{...seed,food:200,total:200,offlineReserve:60,last:time-30000,lastSeen:time-30000}}),setData:async()=>{}};
- cloud.run('ysdk={getPlayer:async()=>fakePlayer}');await cloud.run('initCloudSave()');cloud.run('finishEconomyLoading()');
+ cloud.run('gamePlatform={canCloudSave:()=>true,loadState:async key=>(await fakePlayer.getData([key]))[key],saveState:async()=>true}');await cloud.run('initCloudSave()');cloud.run('finishEconomyLoading()');
  assert.ok(cloud.run('state.food')>=305&&cloud.run('state.food')<308);assert.ok(cloud.run('state.offlineReserve')<=30);
  // Slow cloud cannot replace progressed local state after readiness fallback.
  const late=createGame('ru',{test:false,save:seed});late.run('finishEconomyLoading()');const before=late.run('state.food');
  late.context.fakePlayer={getData:async()=>({absurd8State:{...seed,food:999999,last:Date.now()+100000}}),setData:async()=>{}};
- late.run('ysdk={getPlayer:async()=>fakePlayer}');await late.run('initCloudSave()');assert.equal(late.run('state.food'),before);
+ late.run('gamePlatform={canCloudSave:()=>true,loadState:async key=>(await fakePlayer.getData([key]))[key],saveState:async()=>true}');await late.run('initCloudSave()');assert.equal(late.run('state.food'),before);
  // A v9 snapshot must remain intact and start with zero reserve.
  const old=createGame('ru',{save:{saveVersion:9,food:555,total:200000000,counts:{grandma:3},adTreatUnlocks:[12],last:time-86400000}});old.run('finishEconomyLoading()');assert.equal(old.run('state.food'),555);assert.equal(old.run('state.total'),200000000);assert.equal(old.run('state.offlineReserve'),0);assert.equal(old.run('currentLevel()'),12);
  console.log('Live Chef B integration: actual game save/reload, base-only offline, active/ad/hidden/paused gating, cloud selection/late response, v9 migration PASS');

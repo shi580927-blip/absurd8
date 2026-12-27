@@ -107,7 +107,9 @@ const layoutEditorMode=queryParams.get('layout')==='1';
 const cleanTestMode=testMode&&queryParams.get('clean')==='1';
 const forcedTestLevel=testMode&&queryParams.has('level')?Math.max(0,Math.min(levels.length-1,(parseInt(queryParams.get('level'),10)||0)-1)):-1;
 const saveKey=testMode?'absurd8-test-save':'absurd8-save';
-const storedSave=localStorage.getItem(saveKey);
+function safeLocalRead(key){try{return localStorage.getItem(key)}catch(error){return null}}
+function safeLocalWrite(key,value){try{localStorage.setItem(key,value)}catch(error){}}
+const storedSave=safeLocalRead(saveKey);
 let hasValidLocalSave=false;
 let state={saveVersion:9,food:0,total:0,counts:{},helperUntil:{},treatUntil:{},buffetClicks:{},adTreatUnlocks:[],treatWish:null,nextTreatWish:0,earnedAchievements:null,music:true,sfx:true,last:Date.now(),outfit:null,care:null,adBonusUntil:0};
 try{const saved=JSON.parse(storedSave||'null');if(saved&&typeof saved==='object'){state={...state,...saved};hasValidLocalSave=true}}catch(e){}
@@ -218,7 +220,7 @@ function requestCareWishEarlyAccess(){
   if(!economyReady||!careWishCanOfferEarlyAccess(wish)||!chefAuthoredAssets[wish.scene]||adRequestPending||chefAnticRunning)return false;
   const token={id:wish.id,scene:wish.scene};
   if(testMode){wish.mockLevelPass=true;save();renderChefWish(true);return true}
-  if(!ysdk?.adv?.showRewardedVideo||Date.now()-lastAdWatch<AD_WATCH_COOLDOWN)return false;
+  if(!gamePlatform?.canRewarded?.()||Date.now()-lastAdWatch<AD_WATCH_COOLDOWN)return false;
   confirmRewardedAction(L('Поиграть с Шефом раньше?','Play with Chef sooner?'),
     L('Полный просмотр рекламы даст ранний доступ только к этому желанию. Забота начислится после сценки. Можно дождаться нужного уровня или выбрать другое бесплатное желание.',
       'A complete ad grants early access to this wish only. Care is awarded after the scene. You can wait for the required level or choose another free wish.'),
@@ -297,7 +299,7 @@ function renderCareSceneWish(opened,markSeen){
     $('chefWishHint').textContent=L('Шеф сообщит о новом желании.','Chef will let you know when he has a new wish.');
     return;
   }
-  const unlocked=careSceneUnlocked(wish.scene,true),ready=!!chefAuthoredAssets[wish.scene],earlyOffer=careWishCanOfferEarlyAccess(wish),adCooldown=Math.max(0,AD_WATCH_COOLDOWN-(Date.now()-lastAdWatch)),canWatch=earlyOffer&&ready&&!adRequestPending&&!chefAnticRunning&&(testMode||!!ysdk?.adv?.showRewardedVideo&&adCooldown===0),cooling=!visualReview&&Date.now()<EventDirector.nextMajorAllowedAt;
+  const unlocked=careSceneUnlocked(wish.scene,true),ready=!!chefAuthoredAssets[wish.scene],earlyOffer=careWishCanOfferEarlyAccess(wish),adCooldown=Math.max(0,AD_WATCH_COOLDOWN-(Date.now()-lastAdWatch)),canWatch=earlyOffer&&ready&&!adRequestPending&&!chefAnticRunning&&(testMode||!!gamePlatform?.canRewarded?.()&&adCooldown===0),cooling=!visualReview&&Date.now()<EventDirector.nextMajorAllowedAt;
   if(opened||markSeen)c.seenSceneWishId=wish.id;
   $('chefWishImage').src='assets/images/ui/care/'+def.image;$('chefWishImage').alt=L(...def.title);
   $('chefWishQuote').textContent=L('«Минутка внимания для Шефа!»','“A minute of attention for Chef!”');
@@ -312,7 +314,7 @@ function renderCareSceneWish(opened,markSeen){
   $('wishFood').hidden=false;$('wishFood').disabled=earlyOffer?adRequestPending:!unlocked||!ready||chefAnticRunning||cooling||adRequestPending;$('wishFood').textContent=earlyOffer?L('Другое бесплатное желание','Another free wish'):L(...def.action);
   mock.hidden=!earlyOffer;mock.disabled=!canWatch;mock.textContent=testMode?L('Тест: имитация рекламы','Test: mock ad'):L('Ранний доступ за рекламу','Watch ad for early access');
   $('chefWishHint').textContent=earlyOffer?(!ready?L('Сценка ещё загружается. Можно выбрать бесплатное желание.','The scene is loading. You can choose a free wish.'):
-      !testMode&&!ysdk?.adv?.showRewardedVideo?L('Реклама недоступна на этой площадке. Бесплатный путь остаётся.','Ads are unavailable here. The free route remains.'):
+      !testMode&&!gamePlatform?.canRewarded?.()?L('Реклама недоступна на этой площадке. Бесплатный путь остаётся.','Ads are unavailable here. The free route remains.'):
       !testMode&&adCooldown>0?L(`Реклама через ${Math.ceil(adCooldown/1000)} сек. Бесплатный путь остаётся.`,`Ad in ${Math.ceil(adCooldown/1000)} sec. The free route remains.`):
       L('Реклама необязательна. Можно дождаться уровня.','Ads are optional. You can wait for the level.')):
     !unlocked?L('Сначала пригласи бабушку.','Hire Grandma first.'):
@@ -372,11 +374,10 @@ const cps=()=>baseCps()*boostMultiplier();
 const adRewardAmount=()=>Math.max(100,Math.floor(cps()*180),rawPerClick()*30);
 if(!Array.isArray(state.earnedAchievements))state.earnedAchievements=achievements.filter(a=>a.done()).map(a=>a.name);
 const CLOUD_SAVE_KEY='absurd8State';
-let ysdk=null,yandexPlayer=null,cloudSaveReady=false,cloudSaveTimer=null,cloudSaveInFlight=false;
+// Autonomous release has no provider; tests exercise the neutral seam only.
+let gamePlatform=null,cloudSaveReady=false,cloudSaveTimer=null,cloudSaveInFlight=false;
 let gameplayActive=false,loadingReady=false,brandIntroFinished=false,platformPaused=false;
-let parentSdkPromise=null;
-try{if(parent!==window)parentSdkPromise=parent.yandexSdkPromise||null}catch(error){}
-let initialDataReady=(!window.YaGames&&!parentSdkPromise)||testMode,introMinElapsed=false,introFinishStarted=false;
+let initialDataReady=true,introMinElapsed=false,introFinishStarted=false;
 let adPlaying=false,adRequestPending=false;
 let economyReady=false,economyLastTick=performance.now();
 const NativeAudioContext=window.AudioContext||window.webkitAudioContext;
@@ -826,10 +827,10 @@ function queueCatThought(refused){thoughtBatch.count++;thoughtBatch.refused||=re
 function initCatThoughts(){const preload=()=>{Object.keys(catReactionImages).forEach(getChefStillPortraitImage);if(chefPortrait)Object.keys(chefPortrait.sheets).forEach(getChefPortraitImage);};if('requestIdleCallback'in window)requestIdleCallback(preload,{timeout:6000});else setTimeout(preload,4500);new MutationObserver(()=>{const message=$('phrase').textContent;if(message===previousThoughtMessage)return;previousThoughtMessage=message;if(message.startsWith('Шеф демонстративно')||message.startsWith('Chef made a show'))queueCatThought(true);else if(message.startsWith('Шеф принял блюдо')||message.startsWith('Chef accepted'))queueCatThought(false)}).observe($('phrase'),{childList:true,characterData:true,subtree:true})}
 function stopEffects(){pauseZoomiesAudio();activeSounds.forEach(audio=>{audio.pause();audio.currentTime=0});activeSounds.clear()}
 function stopAllSounds(){backgroundMusic.pause();stopEffects()}
-function trackEvent(name,params={}){try{window.dataLayer?.push({event:name,...params});if(window.YM_COUNTER_ID&&typeof window.ym==='function')window.ym(window.YM_COUNTER_ID,'reachGoal',name,params)}catch(error){}}
-function startGameplay(){syncPausedTimers();if(gameIsPaused())return;deliverCareReturnNotice();resumeRoomEvent();if(gameplayActive)return;gameplayActive=true;ysdk?.features?.GameplayAPI?.start?.()}
-function stopGameplay(){helperSpeech?.cancel();syncPausedTimers();cancelRoomEvent();if(!gameplayActive)return;gameplayActive=false;ysdk?.features?.GameplayAPI?.stop?.()}
-function announceGameReady(){if(!brandIntroFinished||loadingReady||!ysdk)return;ysdk.features?.LoadingAPI?.ready?.();loadingReady=true;startGameplay()}
+function trackEvent(name,params={}){try{window.dataLayer?.push({event:name,...params});}catch(error){}}
+function startGameplay(){syncPausedTimers();if(gameIsPaused())return;deliverCareReturnNotice();resumeRoomEvent();if(gameplayActive)return;gameplayActive=true;gamePlatform?.startGameplay?.()}
+function stopGameplay(){helperSpeech?.cancel();syncPausedTimers();cancelRoomEvent();if(!gameplayActive)return;gameplayActive=false;gamePlatform?.stopGameplay?.()}
+function announceGameReady(){if(!brandIntroFinished||loadingReady||!gamePlatform)return;gamePlatform.gameReady?.();loadingReady=true;startGameplay()}
 function finishIntroWhenReady(){if(introFinishStarted||!introMinElapsed||!initialDataReady)return;finishEconomyLoading();introFinishStarted=true;const splash=$('introSplash');splash?.classList.add('hide');setTimeout(()=>{splash?.remove();brandIntroFinished=true;announceGameReady();startGameplay();if(!gameIsPaused())showNextAchievement();trackEvent('game_start',{level:currentLevel()+1,test_mode:testMode})},900)}
 function handlePlatformPause(){platformPaused=true;stopGameplay();stopAllSounds()}
 function handlePlatformResume(){platformPaused=false;startGameplay();ensureMusic();scheduleRoomEvent()}
@@ -848,26 +849,25 @@ function normalizeCloudState(){
   state.saveVersion=10;
 }
 function queueCloudSave(delay=12000){
-  if(!economyReady||!cloudSaveReady||!yandexPlayer||testMode||suppressSave||cloudSaveTimer)return;
+  if(!economyReady||!cloudSaveReady||!gamePlatform?.canCloudSave?.()||testMode||suppressSave||cloudSaveTimer)return;
   cloudSaveTimer=setTimeout(async()=>{
     cloudSaveTimer=null;
     if(cloudSaveInFlight)return queueCloudSave(3000);
     cloudSaveInFlight=true;
-    try{await yandexPlayer.setData({[CLOUD_SAVE_KEY]:JSON.parse(JSON.stringify(state))},true)}catch(error){}
+    try{await gamePlatform.saveState(CLOUD_SAVE_KEY,JSON.parse(JSON.stringify(state)))}catch(error){}
     finally{cloudSaveInFlight=false}
   },delay);
 }
 async function initCloudSave(){
-  if(!ysdk||testMode){initialDataReady=true;finishIntroWhenReady();return}
+  if(!gamePlatform?.canCloudSave?.()||testMode){initialDataReady=true;finishIntroWhenReady();return}
   try{
-    yandexPlayer=await ysdk.getPlayer();
-    const cloudData=await yandexPlayer.getData([CLOUD_SAVE_KEY]);
-    const cloudState=cloudData?.[CLOUD_SAVE_KEY];
+    const cloudState=await gamePlatform.loadState(CLOUD_SAVE_KEY);
+    if(economyReady||introFinishStarted)return;
     if(!economyReady&&cloudState&&typeof cloudState==='object'&&(!hasValidLocalSave||(cloudState.last||0)>(state.last||0))){
       // Economy defaults come from this snapshot, never from a rejected local save.
       state={...state,...cloudState,laserCycle:cloudState.laserCycle??null,care:cloudState.care??null,offlineReserve:cloudState.offlineReserve??0,lastSeen:cloudState.lastSeen??cloudState.last,economyVersion:cloudState.economyVersion??0,milestones:cloudState.milestones??{},milestonePending:cloudState.milestonePending??[],activePlaySeconds:cloudState.activePlaySeconds??0,levelActiveSeconds:cloudState.levelActiveSeconds??{},levelCompletions:cloudState.levelCompletions??[]};
       normalizeCloudState();sceneWishView=!!(state.care.sceneWish||state.care.lastSceneWish);
-      localStorage.setItem(saveKey,JSON.stringify(state));
+      safeLocalWrite(saveKey,JSON.stringify(state));
       renderedLevel=currentLevel();
       updateCare();
       render(true);
@@ -875,11 +875,9 @@ async function initCloudSave(){
     }
     cloudSaveReady=true;
     queueCloudSave(1000);
-  }catch(error){yandexPlayer=null;cloudSaveReady=false}
+  }catch(error){cloudSaveReady=false}
   finally{initialDataReady=true;finishIntroWhenReady()}
 }
-async function initYandexSDK(){try{ysdk=parentSdkPromise?await parentSdkPromise:(window.YaGames?await YaGames.init():null);if(!ysdk){initialDataReady=true;finishIntroWhenReady();return}const sdkLanguage=ysdk.environment.i18n.lang;applyGameLanguage(queryParams.get('lang')||sdkLanguage);ysdk.on?.('game_api_pause',handlePlatformPause);ysdk.on?.('game_api_resume',handlePlatformResume);await initCloudSave();announceGameReady()}catch(error){ysdk=null;initialDataReady=true;finishIntroWhenReady()}}
-initYandexSDK();
 const careRequests={
   hunger:{icon:'🐟',title:'Шеф требует особый перекус',enTitle:'Chef Demands a Special Snack',text:'Обычное кормление считается работой. А это — забота.',enText:'Regular feeding is work. This is personal care.',action:'Подать особый перекус',enAction:'Serve a special snack'},
   mood:{icon:'🪶',title:'Шеф желает развлечений',enTitle:'Chef Requires Entertainment',text:'Перо уже уведомлено о неизбежном поражении.',enText:'The feather has been notified of its inevitable defeat.',action:'Поиграть с пером',enAction:'Play with the feather'},
@@ -945,11 +943,11 @@ function maybeHungryThought(now=Date.now()){
 function updateCare(){if(!economyReady)return;const now=Date.now();decayCare(now,24);offerCareSceneWish(now);maybeHungryThought(now);if(!state.care.request&&now>=state.care.nextRequest){if(!state.treatWish&&state.care.hunger<35)state.care.request='hunger';else if(!state.treatWish&&state.care.mood<45&&state.care.rest>=35)state.care.request='mood'}}
 function updateTreatWish(){const now=Date.now();if(state.treatWish&&now>=state.treatWish.until){state.treatWish=null;state.nextTreatWish=now+(5+Math.random()*3)*60000}if(!state.care.request&&!state.treatWish&&now>=state.nextTreatWish){const locked=carpetFood.map((_,index)=>index).filter(index=>index<9&&!isTreatUnlocked(index));if(locked.length){const index=locked[Math.floor(Math.random()*locked.length)],name=itemName(carpetFood[index]);state.treatWish={index,until:now+2*60000};state.nextTreatWish=now+(6+Math.random()*4)*60000;$('phrase').textContent=L(`Шеф требует «${name}». Уровень ждать он, разумеется, не намерен.`,`Chef demands “${name}”. Waiting for the required level is beneath him.`);save()}}}
 function adButton(title,subtitle){return `<span class="action-copy"><b>${title}</b><small>${subtitle}</small></span>`}
-function renderAd(){const cooldown=Math.max(0,AD_WATCH_COOLDOWN-(Date.now()-lastAdWatch)),boost=Math.max(0,state.adBonusUntil-Date.now()),button=$('rewardedAd');const clock=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};button.classList.toggle('active',boost>0);button.disabled=adRequestPending;const markup=adButton(boost>0?'×3 · '+clock(boost):'🎬 ×3',adRequestPending?L('Загрузка…','Loading…'):cooldown>0?L('Реклама через ','Next ad in ')+clock(cooldown):L('За рекламу','Watch ad'));if(button.innerHTML!==markup)button.innerHTML=markup;button.ariaLabel=L('Ускорение за рекламу','Boost with an ad')}
+function renderAd(){const cooldown=Math.max(0,AD_WATCH_COOLDOWN-(Date.now()-lastAdWatch)),boost=Math.max(0,state.adBonusUntil-Date.now()),button=$('rewardedAd');const clock=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};button.classList.toggle('active',boost>0);button.hidden=!gamePlatform?.canRewarded?.()&&boost===0;button.disabled=adRequestPending||!gamePlatform?.canRewarded?.();const markup=adButton(boost>0?'×3 · '+clock(boost):'🎬 ×3',adRequestPending?L('Загрузка…','Loading…'):cooldown>0?L('Реклама через ','Next ad in ')+clock(cooldown):L('За рекламу','Watch ad'));if(button.innerHTML!==markup)button.innerHTML=markup;button.ariaLabel=L('Ускорение за рекламу','Boost with an ad')}
 function isTreatUnlocked(index){return currentLevel()+1>=treatUnlockLevels[index]||state.adTreatUnlocks.includes(index)}
 function isPremiumTreat(index){return !!carpetFood[index]?.premium}
 function isTreatVisible(index){const treat=carpetFood[index];return !isPremiumTreat(index)||currentLevel()+1>=(treat.revealLevel||1)}
-function canUnlockTreatWithAd(index){const treat=carpetFood[index];return currentLevel()+1>=(treat.adLevel||1)}
+function canUnlockTreatWithAd(index){const treat=carpetFood[index];return !!gamePlatform?.canRewarded?.()&&currentLevel()+1>=(treat.adLevel||1)}
 function activeLuxuryDish(){const now=Date.now();let active=null;carpetFood.forEach((treat,index)=>{const until=state.treatUntil[index]||0;if(treat.premium&&until>now&&(!active||until>active.until))active={index,treat,until}});return active}
 function activeBuffet(){const active=activeLuxuryDish();return active?.treat.buffet?active:null}
 function activePremiumDish(){const active=activeLuxuryDish();return active&&!active.treat.buffet?active:null}
@@ -1238,7 +1236,7 @@ $('treats').addEventListener('scroll',updateFoodArrows,{passive:true});
 $('foodPrev').addEventListener('click',()=>scrollFood(-1));
 $('foodNext').addEventListener('click',()=>scrollFood(1));
 new ResizeObserver(updateFoodArrows).observe($('treats'));
-$('treats').addEventListener('click',e=>{const button=e.target.closest('.treat-card');if(!button)return;const index=+button.dataset.treat;if(isTreatUnlocked(index))return;e.stopImmediatePropagation();const treat=carpetFood[index],name=itemName(treat);if(!canUnlockTreatWithAd(index)){$('phrase').textContent=L(`Секретное блюдо пока не раскрывает условий. Возвращайтесь на уровне ${treat.adLevel}.`,`The secret dish is not revealing its terms yet. Return at level ${treat.adLevel}.`);playSound('error',.4);return}const hiddenName=isPremiumTreat(index)?L('секретное блюдо','secret dish'):name;confirmRewardedAction(L(`Открыть «${hiddenName}» за рекламу?`,`Unlock “${hiddenName}” by watching an ad?`),L('Посмотрите ролик полностью — блюдо откроется навсегда, и его можно будет покупать за рыбов.','Watch the full video to unlock this dish permanently. You can then buy it with fish.'),()=>showRewardedAction({event:'treat_unlock',sourcePanel:'foodShop',onReward:()=>{if(!state.adTreatUnlocks.includes(index))state.adTreatUnlocks.push(index)},success:L(`«${name}» открыто навсегда. Теперь его можно купить за рыбов.`,`“${name}” is permanently unlocked. You can now buy it with fish.`)}))},true);
+$('treats').addEventListener('click',e=>{const button=e.target.closest('.treat-card');if(!button)return;const index=+button.dataset.treat;if(isTreatUnlocked(index))return;e.stopImmediatePropagation();const treat=carpetFood[index],name=itemName(treat);if(!gamePlatform?.canRewarded?.()){$('phrase').textContent=L(`Блюдо откроется на уровне ${treatUnlockLevels[index]}.`,`This dish unlocks at level ${treatUnlockLevels[index]}.`);playSound('error',.4);return}if(!canUnlockTreatWithAd(index)){$('phrase').textContent=L(`Секретное блюдо пока не раскрывает условий. Возвращайтесь на уровне ${treat.adLevel}.`,`The secret dish is not revealing its terms yet. Return at level ${treat.adLevel}.`);playSound('error',.4);return}const hiddenName=isPremiumTreat(index)?L('секретное блюдо','secret dish'):name;confirmRewardedAction(L(`Открыть «${hiddenName}» за рекламу?`,`Unlock “${hiddenName}” by watching an ad?`),L('Посмотрите ролик полностью — блюдо откроется навсегда, и его можно будет покупать за рыбов.','Watch the full video to unlock this dish permanently. You can then buy it with fish.'),()=>showRewardedAction({event:'treat_unlock',sourcePanel:'foodShop',onReward:()=>{if(!state.adTreatUnlocks.includes(index))state.adTreatUnlocks.push(index)},success:L(`«${name}» открыто навсегда. Теперь его можно купить за рыбов.`,`“${name}” is permanently unlocked. You can now buy it with fish.`)}))},true);
 $('treats').addEventListener('click',e=>{
   const button=e.target.closest('.treat-card');if(!button)return;updateCare();
   const index=+button.dataset.treat,treat=carpetFood[index];if(!treat||!isTreatUnlocked(index))return;const name=itemName(treat),cost=treatPrice(treat),activeUntil=state.treatUntil[index]||0;
@@ -1254,7 +1252,7 @@ $('treats').addEventListener('click',e=>{
 });
 $('careAction').addEventListener('click',()=>{updateCare();const type=state.care.request;if(!type)return;if(type==='hunger'){const cost=Math.max(10,perClick()*8);if(state.food<cost){playSound('error');$('careRequestText').textContent=L(`Для особого перекуса не хватает ${format(cost-state.food)} рыбов.`,`The special snack needs ${format(cost-state.food)} more fish.`);return}state.food-=cost}const beforeCare=state.care[type];state.care[type]=Math.min(100,beforeCare+32);if(type==='hunger')recordSatietyFeeding(beforeCare);state.care.request=null;state.care.bonusUntil=Date.now()+5*60*1000;state.care.nextRequest=Date.now()+(2+Math.random())*3600000;playSound('reward',.75);if(type==='hunger')playPurr();else playSound(type==='mood'?'cat-happy-2':'cat-soft',.72);$('phrase').textContent=type==='hunger'?L('Особый перекус принят. Шеф великодушно не оставил ни крошки.','Special snack accepted. Chef generously left no crumbs.'):type==='mood'?L('Перо побеждено. Настроение руководства улучшилось.','The feather was defeated. Management morale improved.'):L('Тишина объявлена государственной необходимостью.','Silence has been declared a matter of national importance.');if(type==='mood'){showPanel(null);showCatThought('hunting',L('Я просто проверял воздушное пространство.','I was just checking the airspace.'));}save();render(true)});
 const AD_WATCH_COOLDOWN=300000;
-let lastAdWatch=+(localStorage.getItem('absurd8-last-ad-watch')||0);
+let lastAdWatch=+(safeLocalRead('absurd8-last-ad-watch')||0);
 function showRewardedAction({event,onReward,success,sourcePanel=null}){
   if(adRequestPending)return;
   if(!EventDirector.canStartMajor('ad',{sourcePanel})){
@@ -1266,7 +1264,7 @@ function showRewardedAction({event,onReward,success,sourcePanel=null}){
     playSound('error',.45);const message=L(`Следующая реклама будет доступна через ${Math.ceil(remaining/1000)} сек.`,`The next ad will be available in ${Math.ceil(remaining/1000)} sec.`);
     $('phrase').textContent=message;$('adStatus').textContent=message;return;
   }
-  if(typeof ysdk?.adv?.showRewardedVideo!=='function'){
+  if(!gamePlatform?.canRewarded?.()||typeof gamePlatform.showRewarded!=='function'){
     playSound('error');const message=L('Реклама недоступна на этой площадке.','Ads are unavailable on this platform.');
     $('phrase').textContent=message;$('adStatus').textContent=message;return;
   }
@@ -1289,16 +1287,16 @@ function showRewardedAction({event,onReward,success,sourcePanel=null}){
   const armWatchdog=(ms)=>{clearTimeout(watchdog);watchdog=setTimeout(()=>settle(!rewarded),ms)};
   armWatchdog(30000);
   try{
-    const result=ysdk.adv.showRewardedVideo({callbacks:{
-      onOpen:()=>{if(settled)return;armWatchdog(180000);lastAdWatch=Date.now();try{localStorage.setItem('absurd8-last-ad-watch',String(lastAdWatch))}catch(error){};$('adStatus').textContent=L('Просмотр начался. Награда будет выдана после завершения.','Video started. The reward will be granted after completion.')},
+    const result=gamePlatform.showRewarded({
+      onOpen:()=>{if(settled)return;armWatchdog(180000);lastAdWatch=Date.now();safeLocalWrite('absurd8-last-ad-watch',String(lastAdWatch));$('adStatus').textContent=L('Просмотр начался. Награда будет выдана после завершения.','Video started. The reward will be granted after completion.')},
       onRewarded:()=>{if(settled||rewardHandled)return;rewardHandled=true;syncPausedTimers();rewarded=onReward()!==false;if(rewarded){trackEvent(`${event}_rewarded`);save()}},
       onClose:()=>settle(),onError:()=>settle(true)
-    }});
+    });
     result?.catch?.(()=>settle(true));
   }catch(error){settle(true)}
 }
 function mainRewardedAdClick(){if(adRequestPending)return;const cooldown=AD_WATCH_COOLDOWN-(Date.now()-lastAdWatch);if(cooldown>0){const message=L(`Следующая реклама будет доступна через ${Math.ceil(cooldown/1000)} сек.`,`The next ad will be available in ${Math.ceil(cooldown/1000)} sec.`);$('phrase').textContent=message;$('adStatus').textContent=message;return}const instantReward=adRewardAmount();showRewardedAction({event:'ad',onReward:()=>{state.food+=instantReward;state.total+=instantReward;state.adBonusUntil=Date.now()+5*60*1000},success:L(`Спонсор выделил ${format(instantReward)} рыбов. Доход ×3 на 5 минут.`,`The sponsor allocated ${format(instantReward)} fish. Income ×3 for 5 minutes.`)})}
-function openBoostOffer(){if(adRequestPending)return;const cooldown=Math.max(0,AD_WATCH_COOLDOWN-(Date.now()-lastAdWatch));if(cooldown>0){confirmRewardedAction(L('Реклама пока недоступна','Ad not ready'),L('Общий перерыв для ускорения и блюд: осталось '+Math.ceil(cooldown/1000)+' сек.','Shared cooldown for boosts and dishes: '+Math.ceil(cooldown/1000)+' seconds left.'),null);$('rewardConfirmWatch').disabled=true;return}confirmRewardedAction(L('Ускорение на 5 минут','Boost for 5 minutes'),L('За полный просмотр: +'+format(adRewardAmount())+' рыбов сразу и набор рыбов ×3 на 5 минут.','Watch the full ad for +'+format(adRewardAmount())+' fish now and ×3 fish earnings for 5 minutes.'),mainRewardedAdClick)}
+function openBoostOffer(){if(adRequestPending||!gamePlatform?.canRewarded?.())return;const cooldown=Math.max(0,AD_WATCH_COOLDOWN-(Date.now()-lastAdWatch));if(cooldown>0){confirmRewardedAction(L('Реклама пока недоступна','Ad not ready'),L('Общий перерыв для ускорения и блюд: осталось '+Math.ceil(cooldown/1000)+' сек.','Shared cooldown for boosts and dishes: '+Math.ceil(cooldown/1000)+' seconds left.'),null);$('rewardConfirmWatch').disabled=true;return}confirmRewardedAction(L('Ускорение на 5 минут','Boost for 5 minutes'),L('За полный просмотр: +'+format(adRewardAmount())+' рыбов сразу и набор рыбов ×3 на 5 минут.','Watch the full ad for +'+format(adRewardAmount())+' fish now and ×3 fish earnings for 5 minutes.'),mainRewardedAdClick)}
 $('rewardedAd').addEventListener('click',openBoostOffer);
 
 $('outfits').addEventListener('click',e=>{const card=e.target.closest('.outfit-card');if(!card)return;const outfit=outfits.find(o=>o.id===card.dataset.outfit);if(currentLevel()<outfit.unlock){$('phrase').textContent=L('Шеф ещё не заслужил этот наряд. Хотя он с этим не согласен.','Chef has not earned this outfit yet. He strongly disagrees.');return}state.outfit=outfit.id;$('phrase').textContent=L(`Шеф выбрал: «${itemName(outfit)}». Публика может аплодировать.`,`Chef chose “${itemName(outfit)}”. The audience may applaud.`);save();render(true)});
@@ -2361,7 +2359,7 @@ $('openSettings').addEventListener('click',updateMobileControls);
 new MutationObserver(updateMobileControls).observe($('perClick'),{childList:true,characterData:true,subtree:true});
 new MutationObserver(updateMobileControls).observe($('feed'),{attributes:true,attributeFilter:['disabled']});
 updateMobileControls();
-function save(){if(suppressSave||!economyReady)return;syncPausedTimers();state.lastSeen=state.last=Date.now();localStorage.setItem(saveKey,JSON.stringify(state));queueCloudSave()}
+function save(){if(suppressSave||!economyReady)return;syncPausedTimers();state.lastSeen=state.last=Date.now();safeLocalWrite(saveKey,JSON.stringify(state));queueCloudSave()}
 function finishEconomyLoading(){
   if(economyReady)return;
   ChefEconomy.normalize(state,Date.now());

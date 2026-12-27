@@ -4,8 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Кот, который слишком хорошо живёт</title>
-<!-- Yandex Games SDK must be loaded in the root document. -->
-<script src="/sdk.js"></script>
+<!-- Autonomous web release: no external SDK, accounts, or purchases. -->
 <style>
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#160b09}
 #viewport{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden}
@@ -16,14 +15,13 @@
 </style>
 </head>
 <body>
-<div id="viewport"><iframe id="stage" title="Кот Шеф" allow="autoplay; fullscreen; clipboard-write" allowfullscreen></iframe></div>
+<div id="viewport"><iframe id="stage" title="Кот Шеф" allow="autoplay; fullscreen" allowfullscreen></iframe></div>
 <div id="rotate"><strong>Поверните телефон</strong><small>Шеф ждёт в горизонтальном кабинете</small></div>
 <script>
 const frame=document.getElementById('stage'),viewport=document.getElementById('viewport');
-window.yandexSdkPromise=window.YaGames?YaGames.init().catch(()=>null):Promise.resolve(null);
 const params=new URLSearchParams(location.search);
 params.set('master','1');
-params.set('build','chef-v18');
+params.set('build','chef-v29-standalone');
 frame.src='scene.html?'+params.toString();
 function fit(){
   const scale=Math.min(viewport.clientWidth/1600,viewport.clientHeight/900);

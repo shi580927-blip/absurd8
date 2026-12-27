@@ -7,7 +7,7 @@ const assert=require('node:assert/strict');
    const page=await browser.newPage({viewport:{width:1920,height:1080}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto(`http://127.0.0.1:8765/scene.html?test=1&level=11&lang=${lang}`);
    await page.waitForFunction(()=>typeof showRewardedAction==='function');
-   await page.evaluate(()=>{brandIntroFinished=true;windowBlurred=false;$('introSplash')?.remove();lastAdWatch=0;ysdk={adv:{showRewardedVideo:({callbacks})=>{window.testAdCallbacks=callbacks}},features:{GameplayAPI:{start(){},stop(){}}}};state.total=levels[10].at;state.adTreatUnlocks=[];renderedLevel=10;render(true)});
+   await page.evaluate(()=>{brandIntroFinished=true;windowBlurred=false;$('introSplash')?.remove();lastAdWatch=0;gamePlatform={canRewarded:()=>true,showRewarded:callbacks=>{window.testAdCallbacks=callbacks},startGameplay(){},stopGameplay(){}};state.total=levels[10].at;state.adTreatUnlocks=[];renderedLevel=10;render(true)});
    assert.equal(await page.evaluate(()=>document.documentElement.lang),lang);
    await page.locator('#openFeed').click();
    await page.locator('[data-treat="12"]').click();

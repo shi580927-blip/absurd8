@@ -1,0 +1,32 @@
+name: Package Chef standalone (no deploy)
+
+on:
+  push:
+    branches: [release/chef-v29-standalone]
+  workflow_dispatch:
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/release/chef-v29-standalone'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Model and game regression
+        run: |
+          set -e
+          for test in scripts/test-*.js scripts/smoke-*.js; do
+            case "$test" in *-browser.js) continue;; esac
+            node "$test"
+          done
+      - name: Build standalone archive
+        run: python3 scripts/package-runtime.py --output chef-v29-standalone.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chef-v29-standalone
+          path: chef-v29-standalone.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
